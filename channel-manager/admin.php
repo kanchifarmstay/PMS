@@ -4266,7 +4266,7 @@ $pct = $totalSlots > 0 ? round($connected / $totalSlots * 100) : 0;
       <span style="color:#4a5568">The admin's Sync Now button is manual. The cron must run every 15–30 minutes to keep OTA availability current while you are offline.</span><br>
       <div style="margin-top:.6rem">
         <strong>Option A — Hostinger hPanel:</strong> Advanced → Cron Jobs → Add new → schedule <code>*/15 * * * *</code> → command:<br>
-        <code style="background:#edf2f7;padding:2px 6px;border-radius:4px;display:inline-block;margin:.3rem 0">/usr/local/bin/php <?= rtrim($_SERVER['DOCUMENT_ROOT'] ?? '/home/u997938990/domains/kanchifarmstay.com/public_html', '/') ?>/channel-manager/cron.php</code><br>
+        <code style="background:#edf2f7;padding:2px 6px;border-radius:4px;display:inline-block;margin:.3rem 0">/usr/local/bin/php <?= rtrim($_SERVER['DOCUMENT_ROOT'] ?? '/home/u589220155/domains/kanchifarmstay.com/public_html', '/') ?>/channel-manager/cron.php</code><br>
         <strong>Option B — Free external cron (cron-job.org):</strong> Create a free account → Add job → URL:<br>
         <code style="background:#edf2f7;padding:2px 6px;border-radius:4px;display:inline-block;margin:.3rem 0"><?= SITE_URL ?>/channel-manager/cron.php?token=<?= CRON_SECRET ?></code>
         · Schedule: every 15 minutes
