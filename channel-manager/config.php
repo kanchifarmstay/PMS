@@ -123,7 +123,7 @@ define('ROOM_SHORT_CODES', [
     'group-package-b'        => 'GPB',
     'group-package-c'        => 'GPC',
 ]);
-define('BOOKING_SERIAL_START_DATE', '2026-12-01');
+define('BOOKING_SERIAL_START_DATE', '2026-11-01');
 
 function roomShortCode(string $roomId): string {
     if (isset(ROOM_SHORT_CODES[$roomId])) return ROOM_SHORT_CODES[$roomId];
@@ -131,7 +131,7 @@ function roomShortCode(string $roomId): string {
     return substr($clean, 0, 3) ?: 'KFS';
 }
 
-/** Display code for a booking: "WV-001" for Dec 2026+ bookings, or "#0523" for legacy ones. */
+/** Display code for a booking: "WV-001" for Nov 2026+ bookings, or "#0520" for legacy ones. */
 function formatBookingNumber(array $b): string {
     $no = trim((string)($b['booking_no'] ?? ''));
     if ($no !== '') return $no;

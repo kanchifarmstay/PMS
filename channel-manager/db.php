@@ -453,7 +453,7 @@ function _initSchema(PDO $db): void {
         // Guest counts. NULL = not recorded (OTA imports and older bookings), never guessed.
         "ALTER TABLE bookings ADD COLUMN adults INTEGER",
         "ALTER TABLE bookings ADD COLUMN children INTEGER",
-        // Villa-wise booking serial (e.g. WV-001) starting from Dec 2026 check-ins.
+        // Villa-wise booking serial (e.g. WV-001) starting from Nov 2026 check-ins.
         "ALTER TABLE bookings ADD COLUMN booking_no TEXT DEFAULT ''",
     ];
     foreach ($migrations as $sql) {
@@ -466,9 +466,6 @@ function _initSchema(PDO $db): void {
                         children = (SELECT h.children FROM payment_orders p JOIN booking_holds h ON h.token = p.hold_token WHERE p.booking_id = bookings.id)
                     WHERE adults IS NULL
                       AND EXISTS (SELECT 1 FROM payment_orders p JOIN booking_holds h ON h.token = p.hold_token WHERE p.booking_id = bookings.id)");
-            }
-            if (str_contains($sql, 'booking_no TEXT')) {
-                backfillBookingNumbers($db);
             }
         } catch (PDOException) { /* column already exists */ }
     }
@@ -575,6 +572,21 @@ function _initSchema(PDO $db): void {
     $db->exec("CREATE INDEX IF NOT EXISTS idx_booking_holds_availability ON booking_holds(room_id, status, expires_at, check_in, check_out)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_external_blocks_echo ON external_blocks(platform, external_uid, check_in, check_out)");
     $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_no ON bookings(booking_no) WHERE booking_no <> ''");
+
+    $serialSince = (string)$db->query("SELECT value FROM settings WHERE key = 'booking_no_since'")->fetchColumn();
+    if ($serialSince !== BOOKING_SERIAL_START_DATE) {
+        $owned = kfsBeginTransaction($db);
+        try {
+            $db->exec("UPDATE bookings SET booking_no = '' WHERE COALESCE(booking_no, '') <> ''");
+            backfillBookingNumbers($db);
+            $db->prepare("INSERT INTO settings (key, value) VALUES ('booking_no_since', ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value")->execute([BOOKING_SERIAL_START_DATE]);
+            kfsCommitTransaction($db, $owned);
+        } catch (Throwable $e) {
+            kfsRollbackTransaction($db, $owned);
+            throw $e;
+        }
+    }
 }
 
 function nextBookingNo(PDO $db, string $roomId): string {
