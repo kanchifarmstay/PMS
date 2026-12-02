@@ -96,7 +96,7 @@ function adminBookingTemplateParams(array $b, string $template = 'kfs_direct_boo
     $paid = (float)($b['amount_paid'] ?? 0) ?: (float)($b['amount'] ?? 0);
     $guests = kfsGuestLabel($b);
     $head = [
-        str_pad((string)$b['id'], 4, '0', STR_PAD_LEFT),
+        formatBookingParam($b),
         templateParam($b['guest_name'] ?? ''),
         templateParam(($b['guest_phone'] ?? '') ?: ($b['whatsapp_number'] ?? '')),
     ];

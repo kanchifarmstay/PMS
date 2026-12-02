@@ -106,3 +106,42 @@ define('INVENTORY_COMPONENTS', [
 define('GROUP_INVENTORY_ID', 'kanchi-farm-stay');
 define('GROUP_BOOKING_THRESHOLD', 3);
 define('SUPPORTED_ICAL_PLATFORMS', ['airbnb', 'booking.com', 'agoda', 'makemytrip']);
+
+define('ROOM_SHORT_CODES', [
+    'wooden-villa'           => 'WV',
+    'wooden-cottage'         => 'WC',
+    'white-villa'            => 'WV1',
+    'white-villa-room-2'     => 'WV2',
+    'white-villa-full-floor' => 'WVF',
+    'natures-nest'           => 'NN',
+    'tranquil-retreat'       => 'TR',
+    'pondside-retreat'       => 'PR',
+    'tree-house'             => 'TH',
+    'tent'                   => 'TNT',
+    'kanchi-farm-stay'       => 'KFS',
+    'group-package-a'        => 'GPA',
+    'group-package-b'        => 'GPB',
+    'group-package-c'        => 'GPC',
+]);
+define('BOOKING_SERIAL_START_DATE', '2026-12-01');
+
+function roomShortCode(string $roomId): string {
+    if (isset(ROOM_SHORT_CODES[$roomId])) return ROOM_SHORT_CODES[$roomId];
+    $clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $roomId));
+    return substr($clean, 0, 3) ?: 'KFS';
+}
+
+/** Display code for a booking: "WV-001" for Dec 2026+ bookings, or "#0523" for legacy ones. */
+function formatBookingNumber(array $b): string {
+    $no = trim((string)($b['booking_no'] ?? ''));
+    if ($no !== '') return $no;
+    $id = (int)($b['id'] ?? 0);
+    return $id > 0 ? '#' . str_pad((string)$id, 4, '0', STR_PAD_LEFT) : '';
+}
+
+/** Parameter value for WhatsApp templates whose text already includes "#" before the booking variable. */
+function formatBookingParam(array $b): string {
+    $no = trim((string)($b['booking_no'] ?? ''));
+    if ($no !== '') return $no;
+    return str_pad((string)($b['id'] ?? 0), 4, '0', STR_PAD_LEFT);
+}

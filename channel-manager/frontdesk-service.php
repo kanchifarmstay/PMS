@@ -261,7 +261,7 @@ function fdCheckOut(int $bookingId): void {
     if (!$b || fdStayStatus($b) !== 'checked_in') throw new InvalidArgumentException('Only a checked-in booking can be checked out.');
     getDB()->prepare("UPDATE bookings SET stay_status = 'checked_out', checked_out_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
         ->execute([$bookingId]);
-    foreach (waExpandRoom($b['room_id']) as $room) hkSetStatus($room, 'dirty', 'Checked out: booking #' . waBookingNo($b));
+    foreach (waExpandRoom($b['room_id']) as $room) hkSetStatus($room, 'dirty', 'Checked out: booking ' . formatBookingNumber($b));
 }
 
 function fdMarkNoShow(int $bookingId, ?string $today = null): void {

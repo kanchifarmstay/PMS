@@ -98,7 +98,7 @@ $chargeSum = chargeTotals($id);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Payments · Booking #<?= ph(waBookingNo($b)) ?> — Kanchi Farm Stay</title>
+<title>Payments · Booking <?= ph(formatBookingNumber($b)) ?> — Kanchi Farm Stay</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; color: #111827; background: #f3f4f6; }
@@ -139,7 +139,7 @@ $chargeSum = chargeTotals($id);
 <body>
 <div class="wrap">
   <div class="top">
-    <h1>💰 Payments · #<?= ph(waBookingNo($b)) ?></h1>
+    <h1>💰 Payments · <?= ph(formatBookingNumber($b)) ?></h1>
     <a class="btn" href="admin.php?section=bookings">← Bookings</a>
     <a class="btn" href="bill.php?new=1&amp;booking=<?= (int)$b['id'] ?>" target="_blank">🧾 Bill</a>
   </div>

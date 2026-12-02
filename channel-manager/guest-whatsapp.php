@@ -35,7 +35,7 @@ function guestConfirmationPayload(array $b, string $to, array $config): array {
     $paid = (float)($b['amount_paid'] ?? 0);
     $params = [
         templateParam($b['guest_name'] ?? ''),
-        str_pad((string)$b['id'], 4, '0', STR_PAD_LEFT),
+        formatBookingParam($b),
         templateParam($b['room_name'] ?? ''),
         date('D, d M Y', strtotime($b['check_in'])),
         date('D, d M Y', strtotime($b['check_out'])),

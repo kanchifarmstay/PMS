@@ -262,7 +262,7 @@ if ($mode === 'invoice') {
           <td><a href="bill.php?id=<?= (int)$b['id'] ?>"><b><?= h($b['invoice_no']) ?></b></a></td>
           <td><?= h(date('d M Y', strtotime($b['invoice_date']))) ?></td>
           <td><?= h($b['guest_name']) ?></td>
-          <td class="muted"><?= $b['booking_id'] ? '#' . str_pad((string)$b['booking_id'], 4, '0', STR_PAD_LEFT) : '—' ?></td>
+          <td class="muted"><?= $b['booking_id'] ? h(formatBookingRefById((int)$b['booking_id'])) : '—' ?></td>
           <td style="text-align:right"><?= fmtPaise((int)$b['total_paise']) ?></td>
           <td><span class="pill <?= $b['status'] === 'cancelled' ? 'pill-cancelled' : '' ?>"><?= h(ucfirst($b['status'])) ?></span></td>
           <td>
@@ -497,7 +497,7 @@ if ($mode === 'invoice') {
             <?php if ($bill['stay']['room_name'] !== ''): ?><b><?= h($bill['stay']['room_name']) ?></b><br><?php endif; ?>
             <?php if ($bill['stay']['check_in'] !== ''): ?>Check-in: <?= h(date('d M Y', strtotime($bill['stay']['check_in']))) ?><br><?php endif; ?>
             <?php if ($bill['stay']['check_out'] !== ''): ?>Check-out: <?= h(date('d M Y', strtotime($bill['stay']['check_out']))) ?><br><?php endif; ?>
-            <?php if (!empty($bill['booking_id'])): ?>Booking #<?= str_pad((string)$bill['booking_id'], 4, '0', STR_PAD_LEFT) ?><?= $bill['stay']['ref'] !== '' ? ' · Ref ' . h($bill['stay']['ref']) : '' ?><br>
+            <?php if (!empty($bill['booking_id'])): ?>Booking <?= h(formatBookingRefById((int)$bill['booking_id'])) ?><?= $bill['stay']['ref'] !== '' ? ' · Ref ' . h($bill['stay']['ref']) : '' ?><br>
             <?php elseif ($bill['stay']['ref'] !== ''): ?>Ref: <?= h($bill['stay']['ref']) ?><br><?php endif; ?>
           </div>
         </div>

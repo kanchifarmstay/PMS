@@ -1897,7 +1897,7 @@ test('admin alert: a direct booking sends the approved template once to every ad
     assertSame('en', $tpl['language']['code']);
     $params = array_column($tpl['components'][0]['parameters'], 'text');
     assertSame(8, count($params), 'the template has exactly eight body variables');
-    assertSame(str_pad((string)$id, 4, '0', STR_PAD_LEFT), $params[0]);
+    assertSame(formatBookingParam(getBookingById($id)), $params[0]);
     assertSame('Priya Raman', $params[1], 'a newline inside a variable is rejected by Meta, so it is flattened');
     assertSame('Wooden Villa', $params[3]);
     assertSame('Mon, 10 Feb 2031', $params[4]);
@@ -2813,7 +2813,7 @@ test('booking documents: page renders, requires authentication, and links from a
     assertNotContains('Upload Guest ID', $unauth, 'Unauthenticated access refused');
 
     $html = $run(['id' => '1'], true);
-    assertContains('Guest Documents · #', $html);
+    assertContains('Guest Documents · TNT-001', $html);
     assertContains('Upload Guest ID / Aadhaar', $html);
     assertContains('name="action" value="upload"', $html);
     assertContains('UIDAI &amp; Data Protection Compliance', $html);
@@ -2941,7 +2941,7 @@ test('accounts: wired into add, edit, both Razorpay paths and cron; pages render
         return $out;
     };
     $pay = $run('booking-payments.php', ['id' => '1']);
-    assertContains('Payments · #0001', $pay);
+    assertContains('Payments · TNT-001', $pay);
     assertContains('Recorded before payment history', $pay);
     assertContains('Ledger &lt;b&gt;', $pay);
     assertNotContains('Fatal', $pay);
@@ -3445,6 +3445,72 @@ test('edit booking: direct and in-house bookings can switch rooms cleanly and re
     assertContains('<option value="walk_in">', $adminPhp);
     assertContains('edit_room_availability', $adminPhp);
     assertContains('Change Room', $adminPhp);
+});
+
+test('booking numbers: Dec 2026+ bookings use per-villa short codes starting at 001; pre-Dec and blocks keep legacy format', function (): void {
+    resetAvailabilityData();
+    $db = getDB();
+
+    // 1. Pre-Dec 2026 booking keeps legacy #0001 display
+    $preId = addBooking([
+        'room_id' => 'wooden-villa', 'room_name' => ROOM_IDS['wooden-villa'],
+        'check_in' => '2026-11-28', 'check_out' => '2026-11-30',
+        'guest_name' => 'Nov Guest', 'source' => 'phone',
+    ]);
+    $pre = getBookingById($preId);
+    assertSame('', $pre['booking_no']);
+    assertSame('#' . str_pad((string)$preId, 4, '0', STR_PAD_LEFT), formatBookingNumber($pre));
+    assertSame(str_pad((string)$preId, 4, '0', STR_PAD_LEFT), waBookingNo($pre));
+
+    // 2. Blocked date row in Dec 2026 does not consume a serial number
+    $blkId = addBooking([
+        'room_id' => 'wooden-villa', 'room_name' => ROOM_IDS['wooden-villa'],
+        'check_in' => '2026-12-10', 'check_out' => '2026-12-11',
+        'guest_name' => 'Blocked', 'source' => 'blocked',
+    ]);
+    assertSame('', getBookingById($blkId)['booking_no']);
+
+    // 3. Per-villa counters start at 001 independently and isolate WV vs WV1 vs WVF
+    $wv1Id = addBooking([
+        'room_id' => 'wooden-villa', 'room_name' => ROOM_IDS['wooden-villa'],
+        'check_in' => '2026-12-15', 'check_out' => '2026-12-16',
+        'guest_name' => 'Villa One', 'source' => 'whatsapp',
+    ]);
+    $wv2Id = addBooking([
+        'room_id' => 'wooden-villa', 'room_name' => ROOM_IDS['wooden-villa'],
+        'check_in' => '2026-12-20', 'check_out' => '2026-12-21',
+        'guest_name' => 'Villa Two', 'source' => 'phone',
+    ]);
+    $whiteId = addBooking([
+        'room_id' => 'white-villa', 'room_name' => ROOM_IDS['white-villa'],
+        'check_in' => '2026-12-15', 'check_out' => '2026-12-16',
+        'guest_name' => 'White Room 1', 'source' => 'direct',
+    ]);
+    $wcId = addBooking([
+        'room_id' => 'wooden-cottage', 'room_name' => ROOM_IDS['wooden-cottage'],
+        'check_in' => '2027-01-05', 'check_out' => '2027-01-06',
+        'guest_name' => 'Cottage Jan', 'source' => 'whatsapp',
+    ]);
+
+    assertSame('WV-001', getBookingById($wv1Id)['booking_no']);
+    assertSame('WV-002', getBookingById($wv2Id)['booking_no']);
+    assertSame('WV1-001', getBookingById($whiteId)['booking_no'], 'WV1 prefix must not collide with WV');
+    assertSame('WC-001', getBookingById($wcId)['booking_no']);
+    assertSame('WV-001', formatBookingNumber(getBookingById($wv1Id)));
+    assertSame('WV-001', waBookingNo(getBookingById($wv1Id)));
+    assertSame('WV-001', adminBookingTemplateParams(getBookingById($wv1Id))[0]);
+
+    // 4. Backfill assigns Dec+ bookings without booking_no in check_in order
+    $db->prepare("UPDATE bookings SET booking_no = '' WHERE id IN (?,?,?,?)")->execute([$wv1Id, $wv2Id, $whiteId, $wcId]);
+    backfillBookingNumbers($db);
+    assertSame('WV-001', getBookingById($wv1Id)['booking_no']);
+    assertSame('WV-002', getBookingById($wv2Id)['booking_no']);
+    assertSame('WV1-001', getBookingById($whiteId)['booking_no']);
+    assertSame('WC-001', getBookingById($wcId)['booking_no']);
+
+    // 5. Moving a pre-Dec booking into Dec assigns it a serial; existing Dec numbers stay stable
+    updateConfirmedBooking((int)$preId, ['room_id' => 'wooden-villa', 'check_in' => '2026-12-28', 'check_out' => '2026-12-29', 'status' => 'confirmed']);
+    assertSame('WV-003', getBookingById($preId)['booking_no']);
 });
 
 runTests();

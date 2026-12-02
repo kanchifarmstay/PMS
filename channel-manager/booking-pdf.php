@@ -59,7 +59,7 @@ function pmLabel(string $pm): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Booking Confirmation #<?= $b['id'] ?> — Kanchi Farm Stay</title>
+<title>Booking Confirmation <?= htmlspecialchars(formatBookingNumber($b)) ?> — Kanchi Farm Stay</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
@@ -268,7 +268,7 @@ function pmLabel(string $pm): string {
   <!-- Title strip -->
   <div class="title-strip">
     <h2>BOOKING CONFIRMATION</h2>
-    <div class="booking-id">#<?= str_pad($b['id'], 4, '0', STR_PAD_LEFT) ?></div>
+    <div class="booking-id"><?= htmlspecialchars(formatBookingNumber($b)) ?></div>
   </div>
 
   <div class="body">
@@ -442,7 +442,7 @@ function pmLabel(string $pm): string {
 
   <!-- Footer -->
   <div class="footer">
-    <span>Computer-generated confirmation · No signature required · Booking #<?= str_pad($b['id'], 4, '0', STR_PAD_LEFT) ?></span>
+    <span>Computer-generated confirmation · No signature required · Booking <?= htmlspecialchars(formatBookingNumber($b)) ?></span>
     <strong>Kanchi Farm Stay · GSTIN 33BFYPP2186L1ZM</strong>
   </div>
 </div>

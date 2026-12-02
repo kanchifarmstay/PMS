@@ -102,6 +102,7 @@ function _initSchema(PDO $db): void {
             whatsapp_number  TEXT    DEFAULT '',
             source           TEXT    DEFAULT 'direct',
             booking_ref      TEXT    DEFAULT '',
+            booking_no       TEXT    DEFAULT '',
             amount           REAL    DEFAULT 0,
             amount_paid      REAL    DEFAULT 0,
             payment_method   TEXT    DEFAULT 'cash',
@@ -452,6 +453,8 @@ function _initSchema(PDO $db): void {
         // Guest counts. NULL = not recorded (OTA imports and older bookings), never guessed.
         "ALTER TABLE bookings ADD COLUMN adults INTEGER",
         "ALTER TABLE bookings ADD COLUMN children INTEGER",
+        // Villa-wise booking serial (e.g. WV-001) starting from Dec 2026 check-ins.
+        "ALTER TABLE bookings ADD COLUMN booking_no TEXT DEFAULT ''",
     ];
     foreach ($migrations as $sql) {
         try {
@@ -463,6 +466,9 @@ function _initSchema(PDO $db): void {
                         children = (SELECT h.children FROM payment_orders p JOIN booking_holds h ON h.token = p.hold_token WHERE p.booking_id = bookings.id)
                     WHERE adults IS NULL
                       AND EXISTS (SELECT 1 FROM payment_orders p JOIN booking_holds h ON h.token = p.hold_token WHERE p.booking_id = bookings.id)");
+            }
+            if (str_contains($sql, 'booking_no TEXT')) {
+                backfillBookingNumbers($db);
             }
         } catch (PDOException) { /* column already exists */ }
     }
@@ -568,6 +574,51 @@ function _initSchema(PDO $db): void {
     $db->exec("CREATE INDEX IF NOT EXISTS idx_external_blocks_availability ON external_blocks(room_id, check_in, check_out)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_booking_holds_availability ON booking_holds(room_id, status, expires_at, check_in, check_out)");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_external_blocks_echo ON external_blocks(platform, external_uid, check_in, check_out)");
+    $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_no ON bookings(booking_no) WHERE booking_no <> ''");
+}
+
+function nextBookingNo(PDO $db, string $roomId): string {
+    $prefix = roomShortCode($roomId);
+    $prefixDash = $prefix . '-';
+    $start = strlen($prefixDash) + 1;
+    $stmt = $db->prepare("SELECT COALESCE(MAX(CAST(substr(booking_no, ?) AS INTEGER)), 0) + 1
+        FROM bookings
+        WHERE booking_no LIKE ?");
+    $stmt->execute([$start, $prefixDash . '%']);
+    $seq = max(1, (int)$stmt->fetchColumn());
+    return $prefixDash . str_pad((string)$seq, 3, '0', STR_PAD_LEFT);
+}
+
+/** Assign per-villa serial numbers (e.g. WV-001) to Dec 2026+ non-blocked bookings missing one. */
+function backfillBookingNumbers(PDO $db): void {
+    $owned = kfsBeginTransaction($db);
+    try {
+        $rows = $db->prepare("SELECT id, room_id FROM bookings
+            WHERE COALESCE(booking_no, '') = ''
+              AND check_in >= ?
+              AND lower(COALESCE(source, '')) <> 'blocked'
+            ORDER BY check_in ASC, id ASC");
+        $rows->execute([BOOKING_SERIAL_START_DATE]);
+        $upd = $db->prepare("UPDATE bookings SET booking_no = ? WHERE id = ?");
+        foreach ($rows->fetchAll() as $r) {
+            $upd->execute([nextBookingNo($db, (string)$r['room_id']), (int)$r['id']]);
+        }
+        kfsCommitTransaction($db, $owned);
+    } catch (Throwable $e) {
+        kfsRollbackTransaction($db, $owned);
+        throw $e;
+    }
+}
+
+/** Look up formatted booking reference ("WV-001" or "#0523") from a booking ID. */
+function formatBookingRefById(int $bookingId, ?PDO $db = null): string {
+    if ($bookingId <= 0) return '';
+    $db ??= getDB();
+    $stmt = $db->prepare("SELECT id, booking_no FROM bookings WHERE id = ?");
+    $stmt->execute([$bookingId]);
+    $row = $stmt->fetch();
+    if ($row) return formatBookingNumber($row);
+    return '#' . str_pad((string)$bookingId, 4, '0', STR_PAD_LEFT);
 }
 
 // ---- Bookings ------------------------------------------------
@@ -597,37 +648,51 @@ function addBooking(array $data): int|false {
     }
 
     $uid  = $data['uid'] ?? ('bk-' . bin2hex(random_bytes(8)) . '@kanchifarmstay.com');
-    $stmt = $db->prepare("
-        INSERT OR IGNORE INTO bookings
-            (room_id, room_name, check_in, check_out,
-             guest_name, guest_email, guest_phone, whatsapp_number,
-             source, booking_ref, amount, amount_paid, payment_method, payment_status,
-             status, uid, notes, is_sync_imported, adults, children)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    ");
-    $stmt->execute([
-        $data['room_id'],
-        $data['room_name'],
-        $data['check_in'],
-        $data['check_out'],
-        $data['guest_name']       ?? 'Guest',
-        $data['guest_email']      ?? '',
-        $data['guest_phone']      ?? '',
-        $data['whatsapp_number']  ?? '',
-        $data['source']           ?? 'direct',
-        $data['booking_ref']      ?? '',
-        $data['amount']           ?? 0,
-        $data['amount_paid']      ?? 0,
-        $data['payment_method']   ?? 'cash',
-        $data['payment_status']   ?? 'unpaid',
-        $data['status']           ?? 'confirmed',
-        $uid,
-        $data['notes']            ?? '',
-        $isSyncImported,
-        kfsGuestCount($data['adults'] ?? null, 1),
-        kfsGuestCount($data['children'] ?? null),
-    ]);
-    return $stmt->rowCount() ? (int)$db->lastInsertId() : false;
+    $owned = kfsBeginTransaction($db);
+    try {
+        $source = (string)($data['source'] ?? 'direct');
+        $bookingNo = trim((string)($data['booking_no'] ?? ''));
+        if ($bookingNo === '' && strtolower($source) !== 'blocked' && (string)$data['check_in'] >= BOOKING_SERIAL_START_DATE) {
+            $bookingNo = nextBookingNo($db, (string)$data['room_id']);
+        }
+        $stmt = $db->prepare("
+            INSERT OR IGNORE INTO bookings
+                (room_id, room_name, check_in, check_out,
+                 guest_name, guest_email, guest_phone, whatsapp_number,
+                 source, booking_ref, booking_no, amount, amount_paid, payment_method, payment_status,
+                 status, uid, notes, is_sync_imported, adults, children)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ");
+        $stmt->execute([
+            $data['room_id'],
+            $data['room_name'],
+            $data['check_in'],
+            $data['check_out'],
+            $data['guest_name']       ?? 'Guest',
+            $data['guest_email']      ?? '',
+            $data['guest_phone']      ?? '',
+            $data['whatsapp_number']  ?? '',
+            $source,
+            $data['booking_ref']      ?? '',
+            $bookingNo,
+            $data['amount']           ?? 0,
+            $data['amount_paid']      ?? 0,
+            $data['payment_method']   ?? 'cash',
+            $data['payment_status']   ?? 'unpaid',
+            $data['status']           ?? 'confirmed',
+            $uid,
+            $data['notes']            ?? '',
+            $isSyncImported,
+            kfsGuestCount($data['adults'] ?? null, 1),
+            kfsGuestCount($data['children'] ?? null),
+        ]);
+        $newId = $stmt->rowCount() ? (int)$db->lastInsertId() : false;
+        kfsCommitTransaction($db, $owned);
+        return $newId;
+    } catch (Throwable $e) {
+        kfsRollbackTransaction($db, $owned);
+        throw $e;
+    }
 }
 
 function getBookingById(int $id): ?array {
@@ -670,6 +735,12 @@ function deleteBooking(int $id): void {
 
 function updateBooking(int $id, array $data): bool {
     $db = getDB();
+    $cur = getBookingById($id);
+    $source = (string)($data['source'] ?? 'direct');
+    $bookingNo = trim((string)($data['booking_no'] ?? ($cur['booking_no'] ?? '')));
+    if ($bookingNo === '' && strtolower($source) !== 'blocked' && (string)$data['check_in'] >= BOOKING_SERIAL_START_DATE) {
+        $bookingNo = nextBookingNo($db, (string)$data['room_id']);
+    }
     $stmt = $db->prepare("
         UPDATE bookings SET
             room_id = ?,
@@ -682,6 +753,7 @@ function updateBooking(int $id, array $data): bool {
             whatsapp_number = ?,
             source = ?,
             booking_ref = ?,
+            booking_no = ?,
             amount = ?,
             amount_paid = ?,
             payment_method = ?,
@@ -702,8 +774,9 @@ function updateBooking(int $id, array $data): bool {
         $data['guest_email'] ?? '',
         $data['guest_phone'] ?? '',
         $data['whatsapp_number'] ?? '',
-        $data['source'] ?? 'direct',
+        $source,
         $data['booking_ref'] ?? '',
+        $bookingNo,
         $data['amount'] ?? 0,
         $data['amount_paid'] ?? 0,
         $data['payment_method'] ?? 'cash',

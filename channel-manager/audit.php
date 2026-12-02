@@ -104,7 +104,7 @@ $failedToday = (int)getDB()->query("SELECT COUNT(*) FROM audit_log WHERE action 
           <td class="nw"><?= uh($ist($r['created_at'])) ?></td>
           <td class="nw"><?= uh($r['username'] ?: '—') ?></td>
           <td class="nw"><?= uh($label($r['action'])) ?></td>
-          <td class="nw"><?php if ($r['entity'] === 'booking' && $r['entity_id'] !== null): ?><a href="booking-payments.php?id=<?= (int)$r['entity_id'] ?>">#<?= uh(str_pad((string)$r['entity_id'], 4, '0', STR_PAD_LEFT)) ?></a>
+          <td class="nw"><?php if ($r['entity'] === 'booking' && $r['entity_id'] !== null): ?><a href="booking-payments.php?id=<?= (int)$r['entity_id'] ?>"><?= uh(formatBookingRefById((int)$r['entity_id'])) ?></a>
             <?php elseif ($r['entity'] === 'bill' && $r['entity_id'] !== null): ?><a href="bill.php?id=<?= (int)$r['entity_id'] ?>">Bill <?= uh($r['entity_id']) ?></a>
             <?php else: ?><?= uh(trim($r['entity'] . ' ' . ($r['entity_id'] ?? ''))) ?: '—' ?><?php endif; ?></td>
           <td class="detail"><?= uh($r['detail'] ?: '') ?></td>

@@ -50,7 +50,7 @@ function buildBookingMessage(array $b): string {
     }
     $msg .= "Source: {$source}\n";
     if (!empty($b['booking_ref'])) $msg .= "Ref: {$b['booking_ref']}\n";
-    $msg .= "\nBooking ID: #" . ($b['id'] ?? 'N/A');
+    $msg .= "\nBooking ID: " . (formatBookingNumber($b) ?: 'N/A');
     return $msg;
 }
 

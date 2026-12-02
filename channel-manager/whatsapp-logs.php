@@ -38,7 +38,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     fputcsv($out, ['When (IST)', 'Message', 'Template', 'To', 'Booking', 'Result', 'Context', 'Detail']);
     foreach ($q->fetchAll() as $r) {
         fputcsv($out, [waLogIst($r['created_at']), WA_LOG_LABELS[$r['template']] ?? $r['template'], $r['template'],
-            $r['recipient'], $r['booking_id'] ? '#' . str_pad((string)$r['booking_id'], 4, '0', STR_PAD_LEFT) : '',
+            $r['recipient'], $r['booking_id'] ? formatBookingRefById((int)$r['booking_id']) : '',
             $r['status'], $r['context'], $r['detail']]);
     }
     exit;
@@ -163,7 +163,7 @@ $qs = fn(array $over) => 'whatsapp-logs.php?' . http_build_query(array_filter(ar
           <td class="nowrap"><?= lh(waLogIst($r['created_at'])) ?></td>
           <td><?= lh(WA_LOG_LABELS[$r['template']] ?? $r['template']) ?></td>
           <td class="nowrap"><?= $r['recipient'] === 'admins' ? 'All admins' : ($r['recipient'] !== '' ? '+' . lh($r['recipient']) : '—') ?><?php if ($isAdmin && $r['recipient'] !== 'admins'): ?><div class="who">Admin</div><?php endif; ?></td>
-          <td class="nowrap"><?= $r['booking_id'] ? '<a href="booking-whatsapp.php?id=' . (int)$r['booking_id'] . '">#' . str_pad((string)$r['booking_id'], 4, '0', STR_PAD_LEFT) . '</a>' : '—' ?></td>
+          <td class="nowrap"><?= $r['booking_id'] ? '<a href="booking-whatsapp.php?id=' . (int)$r['booking_id'] . '">' . lh(formatBookingRefById((int)$r['booking_id'])) . '</a>' : '—' ?></td>
           <td><span class="pill p-<?= lh($r['status']) ?>"><?= lh(ucfirst($r['status'])) ?></span></td>
           <td class="nowrap"><?= lh($r['context'] !== '' ? $r['context'] : '—') ?></td>
           <td class="detail"><?= lh($detail !== '' ? $detail : '—') ?></td>

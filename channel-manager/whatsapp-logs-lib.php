@@ -84,8 +84,8 @@ function waLogWhere(array $f): array {
     if ($f['q'] !== '') {
         $digits = preg_replace('/\D/', '', $f['q']);
         $like = '%' . $f['q'] . '%';
-        $clauses = ['detail LIKE ?', 'context LIKE ?'];
-        array_push($args, $like, $like);
+        $clauses = ['detail LIKE ?', 'context LIKE ?', 'booking_id IN (SELECT id FROM bookings WHERE upper(booking_no) LIKE upper(?))'];
+        array_push($args, $like, $like, $like);
         if ($digits !== '') {
             $clauses[] = 'recipient LIKE ?';
             $args[] = '%' . $digits . '%';

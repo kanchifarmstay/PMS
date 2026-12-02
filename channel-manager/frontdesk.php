@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'tmp_name' => $_FILES['id_photo']['tmp_name'][$i], 'error' => $_FILES['id_photo']['error'][$i], 'size' => $_FILES['id_photo']['size'][$i]];
                 }
                 fdCheckIn($id, (array)($_POST['guests'] ?? []), $files);
-                $msg = 'Checked in booking #' . str_pad((string)$id, 4, '0', STR_PAD_LEFT) . '.';
+                $msg = 'Checked in booking ' . formatBookingRefById($id) . '.';
                 break;
             case 'checkout': fdCheckOut($id); $msg = 'Checked out. Rooms marked dirty for housekeeping.'; break;
             case 'noshow':   fdMarkNoShow($id); $msg = 'Marked as no-show.'; break;
@@ -66,7 +66,7 @@ if ($register) {
         fputcsv($out, ['Check-in', 'Check-out', 'Booking', 'Room', 'Guest', 'Nationality', 'ID type', 'ID number', 'Phone',
             'Passport', 'Passport expiry', 'Visa', 'Visa type', 'Visa expiry', 'Arrived in India', 'Coming from', 'Next destination', 'Form C reference']);
         foreach ($regRows as $g) {
-            fputcsv($out, [$g['check_in'], $g['check_out'], '#' . str_pad((string)$g['booking_id'], 4, '0', STR_PAD_LEFT), $g['room_name'], $g['name'],
+            fputcsv($out, [$g['check_in'], $g['check_out'], formatBookingRefById((int)$g['booking_id']), $g['room_name'], $g['name'],
                 $g['nationality'], FD_ID_TYPES[$g['id_type']] ?? $g['id_type'], $g['id_number'], $g['phone'], $g['passport_no'], $g['passport_expiry'],
                 $g['visa_no'], $g['visa_type'], $g['visa_expiry'], $g['arrived_india_on'], $g['coming_from'], $g['next_destination'], $g['form_c_reference']]);
         }
@@ -84,7 +84,7 @@ $bookingRow = function (array $b, string $context) use ($date, $stayLabel): void
     $balance = waBalance($b);
     $guests = fdGuestsForBooking((int)$b['id']);
     echo '<div class="row"><div class="who"><strong>' . fh($b['guest_name']) . '</strong>'
-       . '<span>#' . fh(waBookingNo($b)) . ' · ' . fh($b['room_name']) . ' · ' . fh(waDateRange($b['check_in'], $b['check_out'])) . ' · ' . fh(waSourceLabel($b['source'])) . '</span>';
+       . '<span>' . fh(formatBookingNumber($b)) . ' · ' . fh($b['room_name']) . ' · ' . fh(waDateRange($b['check_in'], $b['check_out'])) . ' · ' . fh(waSourceLabel($b['source'])) . '</span>';
     if ($balance >= 1) echo '<span class="due">Balance due Rs. ' . fh(waMoney($balance)) . '</span>';
     foreach ($guests as $g) {
         echo '<span class="muted">🪪 ' . fh($g['name']) . ' · ' . fh(FD_ID_TYPES[$g['id_type']] ?? $g['id_type']) . ' ' . fh($g['id_number'])
@@ -192,7 +192,7 @@ $bookingRow = function (array $b, string $context) use ($date, $stayLabel): void
           <td style="padding:7px"><?= fh($g['name']) ?><?= $g['phone'] !== '' ? '<div class="muted">' . fh($g['phone']) . '</div>' : '' ?></td>
           <td style="padding:7px;white-space:nowrap"><?= fh(FD_ID_TYPES[$g['id_type']] ?? $g['id_type']) ?><div class="muted"><?= fh($g['id_number']) ?></div></td>
           <td style="padding:7px"><?= fh($g['nationality']) ?><?= $g['is_foreign'] ? '<div class="muted">Passport ' . fh($g['passport_no']) . '</div>' : '' ?></td>
-          <td style="padding:7px;white-space:nowrap">#<?= fh(str_pad((string)$g['booking_id'], 4, '0', STR_PAD_LEFT)) ?><div class="muted"><?= fh($g['room_name']) ?></div></td>
+          <td style="padding:7px;white-space:nowrap"><?= fh(formatBookingRefById((int)$g['booking_id'])) ?><div class="muted"><?= fh($g['room_name']) ?></div></td>
           <td style="padding:7px"><?= $g['is_foreign'] ? ($g['form_c_reference'] !== '' ? fh($g['form_c_reference']) : '<span class="due" style="color:#b91c1c;font-weight:700">Pending</span>') : '—' ?></td>
           <td style="padding:7px"><?= $g['id_photo'] !== '' ? '<a href="guest-id-file.php?f=' . rawurlencode($g['id_photo']) . '" target="_blank" rel="noopener">View ID</a>' : '' ?></td>
         </tr>
@@ -203,7 +203,7 @@ $bookingRow = function (array $b, string $context) use ($date, $stayLabel): void
   </div>
 <?php elseif ($checkinBooking): $b = $checkinBooking; ?>
   <div class="card">
-    <h2>Check in · #<?= fh(waBookingNo($b)) ?></h2>
+    <h2>Check in · <?= fh(formatBookingNumber($b)) ?></h2>
     <p style="margin:0 0 10px"><strong><?= fh($b['guest_name']) ?></strong> · <?= fh($b['room_name']) ?> · <?= fh(waDateRange($b['check_in'], $b['check_out'])) ?> · <?= fh(waSourceLabel($b['source'])) ?>
       <?php if (waBalance($b) >= 1): ?><br><span class="due" style="color:#92400e;font-weight:700">Balance due at check-in: Rs. <?= fh(waMoney(waBalance($b))) ?></span><?php endif; ?></p>
     <?php $existingIds = fdGuestsForBooking((int)$b['id']); if ($existingIds): ?>
@@ -279,7 +279,7 @@ $bookingRow = function (array $b, string $context) use ($date, $stayLabel): void
     <?php foreach ($formC as $g): $dl = fcDeadline($g); $late = $dl !== null && $dl < time(); ?>
       <div class="row">
         <div class="who"><strong><?= fh($g['name']) ?> · <?= fh($g['nationality']) ?></strong>
-          <span>Passport <?= fh($g['passport_no']) ?> · #<?= fh(str_pad((string)$g['booking_id'], 4, '0', STR_PAD_LEFT)) ?> <?= fh($g['room_name']) ?></span>
+          <span>Passport <?= fh($g['passport_no']) ?> · <?= fh(formatBookingRefById((int)$g['booking_id'])) ?> <?= fh($g['room_name']) ?></span>
           <span class="<?= $late ? 'due' : 'muted' ?>"><?= $dl === null ? 'Not checked in yet' : ($late ? 'OVERDUE — was due ' : 'Due by ') . fh(date('d M, g:i A', $dl)) ?></span></div>
         <form class="acts" method="POST"><?= csrfField() ?><input type="hidden" name="action" value="formc"><input type="hidden" name="guest_id" value="<?= (int)$g['id'] ?>"><input type="hidden" name="date" value="<?= fh($date) ?>">
           <input name="reference" placeholder="FRRO reference" style="width:170px" required><button class="btn btn-primary" type="submit">Mark submitted</button></form>

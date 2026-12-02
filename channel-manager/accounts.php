@@ -46,7 +46,7 @@ if ($view === 'collections') {
         fputcsv($out, ['Date', 'Booking', 'Guest', 'Room', 'Source', 'Type', 'Method', 'Amount', 'Reference', 'Note']);
         foreach ($rows as $r) {
             $amt = (int)$r['amount_paise'] * ($r['kind'] === 'refund' ? -1 : 1);
-            fputcsv($out, [$r['paid_on'], '#' . str_pad((string)$r['booking_id'], 4, '0', STR_PAD_LEFT), $r['guest_name'], $r['room_name'],
+            fputcsv($out, [$r['paid_on'], formatBookingRefById((int)$r['booking_id']), $r['guest_name'], $r['room_name'],
                 waSourceLabel((string)$r['source']), ACCT_KINDS[$r['kind']] ?? $r['kind'], ACCT_METHODS[$r['method']] ?? $r['method'],
                 number_format($amt / 100, 2, '.', ''), $r['reference'], $r['note']]);
         }
@@ -102,7 +102,7 @@ if ($view === 'collections') {
         $r2 = fn(int $p) => number_format($p / 100, 2, '.', '');
         fputcsv($out, ['Date', 'Booking', 'Guest', 'Room', 'Booked via', 'Line', 'Invoice no', 'Customer GSTIN', 'SAC', 'GST %', 'Taxable value', 'CGST', 'SGST', 'Total']);
         foreach ($r['lines'] as $l) {
-            fputcsv($out, [$l['date'], $l['booking_id'] ? '#' . str_pad((string)$l['booking_id'], 4, '0', STR_PAD_LEFT) : '', $l['guest'], $l['room'],
+            fputcsv($out, [$l['date'], $l['booking_id'] ? formatBookingRefById((int)$l['booking_id']) : '', $l['guest'], $l['room'],
                 $l['source'] !== '' ? waSourceLabel($l['source']) : '', $l['desc'], $l['invoice_no'], $l['customer_gstin'], $l['sac'], $l['gst'],
                 $r2($l['taxable']), $r2($l['cgst']), $r2($l['sgst']), $r2($l['taxable'] + $l['cgst'] + $l['sgst'])]);
         }
@@ -215,7 +215,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
       <?php foreach ($rows as $r): $amt = (int)$r['amount_paise'] * ($r['kind'] === 'refund' ? -1 : 1); ?>
         <tr>
           <td><?= ah(date('d M Y', strtotime($r['paid_on']))) ?></td>
-          <td><a href="booking-payments.php?id=<?= (int)$r['booking_id'] ?>">#<?= ah(str_pad((string)$r['booking_id'], 4, '0', STR_PAD_LEFT)) ?></a></td>
+          <td><a href="booking-payments.php?id=<?= (int)$r['booking_id'] ?>"><?= ah(formatBookingRefById((int)$r['booking_id'])) ?></a></td>
           <td><?= ah($r['guest_name']) ?><div class="muted" style="font-size:12px"><?= ah($r['room_name']) ?></div></td>
           <td><?= ah(ACCT_KINDS[$r['kind']] ?? $r['kind']) ?></td>
           <td><?= ah(ACCT_METHODS[$r['method']] ?? $r['method']) ?></td>
@@ -332,7 +332,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <h2>⚠️ Check <?= count($r['checks']) ?> thing<?= count($r['checks']) === 1 ? '' : 's' ?> before you file</h2>
     <ul style="margin:0;padding-left:18px">
       <?php foreach ($r['checks'] as $c): ?>
-      <li><?php if ($c['booking_id']): ?><a href="booking-payments.php?id=<?= (int)$c['booking_id'] ?>">#<?= (int)$c['booking_id'] ?></a> <?php endif; ?><b><?= ah($c['guest']) ?></b><?= $c['room'] !== '' ? ' · ' . ah($c['room']) : '' ?> — <?= ah($c['why']) ?></li>
+      <li><?php if ($c['booking_id']): ?><a href="booking-payments.php?id=<?= (int)$c['booking_id'] ?>"><?= ah(formatBookingRefById((int)$c['booking_id'])) ?></a> <?php endif; ?><b><?= ah($c['guest']) ?></b><?= $c['room'] !== '' ? ' · ' . ah($c['room']) : '' ?> — <?= ah($c['why']) ?></li>
       <?php endforeach; ?>
     </ul>
   </div>

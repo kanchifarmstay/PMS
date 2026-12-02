@@ -110,9 +110,11 @@ if (!empty($_SESSION['admin_logged_in'])) {
             header('Location: admin.php?section=bookings&flash=' . urlencode($e->getMessage())); exit;
         }
         if ($id) {
+            $savedBk = getBookingById((int)$id) ?: array_merge($data, ['id' => $id]);
+            $savedNo = formatBookingNumber($savedBk);
             acctSyncFromBooking((int)$id, 'Recorded when the booking was added');
             kfsAudit('booking_added', 'booking', (int)$id, $data['room_name'] . ' ' . $data['check_in'] . '→' . $data['check_out'] . ' · ' . $data['guest_name'] . ' · Rs. ' . $data['amount']);
-            sendWhatsAppNotification(buildBookingMessage(array_merge($data, ['id' => $id])));
+            sendWhatsAppNotification(buildBookingMessage($savedBk));
             // Guest confirmation: the approved kfs_booking_confirmed template, sent after
             // the redirect. Skips OTA sources, blocks and bookings with no phone.
             deferGuestBookingConfirmation((int)$id);
@@ -122,10 +124,10 @@ if (!empty($_SESSION['admin_logged_in'])) {
             if (!empty($_POST['wa_conversation_id'])) {
                 $cid = (int)$_POST['wa_conversation_id'];
                 updateConversation($cid, ['status' => 'confirmed', 'booking_id' => $id]);
-                addWAMessage($cid, 'system', "✅ Booking #" . str_pad($id, 4, '0', STR_PAD_LEFT) . " confirmed for {$data['room_name']} · " . $data['check_in'] . " → " . $data['check_out']);
+                addWAMessage($cid, 'system', "✅ Booking {$savedNo} confirmed for {$data['room_name']} · " . $data['check_in'] . " → " . $data['check_out']);
             }
             if ($data['source'] !== 'blocked') {
-                header('Location: booking-documents.php?id=' . $id . '&new=1&ok=' . rawurlencode('Booking #' . waBookingNo(['id' => $id]) . ' created. You can now upload the guest ID / Aadhaar card.')); exit;
+                header('Location: booking-documents.php?id=' . $id . '&new=1&ok=' . rawurlencode('Booking ' . $savedNo . ' created. You can now upload the guest ID / Aadhaar card.')); exit;
             }
         }
         header('Location: admin.php?section=bookings&flash=Booking+added'); exit;
@@ -583,6 +585,7 @@ function bookingJson(array $b): string {
     $realRoomName = ROOM_IDS[$realRoomId] ?? (string)($b['room_name'] ?? $realRoomId);
     return htmlspecialchars(json_encode([
         'id'              => (int)($b['id'] ?? 0),
+        'booking_no'      => formatBookingNumber($b),
         'room_id'         => $realRoomId,
         'room_name'       => $realRoomName,
         'check_in'        => (string)($b['check_in'] ?? ''),
@@ -3349,8 +3352,8 @@ $allDemand = getDemandEvents(date('Y-m-d'), date('Y-m-d', strtotime('+365 days')
           $waNum    = $b['whatsapp_number'] ?: $b['guest_phone'];
           $bJson    = bookingJson($b);
         ?>
-        <tr data-room="<?= htmlspecialchars($b['room_name']) ?>" data-source="<?= htmlspecialchars($b['source']) ?>" data-status="<?= $b['status'] ?>" data-search="<?= htmlspecialchars(strtolower($b['guest_name'].' '.$b['room_name'].' '.($b['booking_ref']??''))) ?>">
-          <td class="muted"><?= $b['id'] ?></td>
+        <tr data-room="<?= htmlspecialchars($b['room_name']) ?>" data-source="<?= htmlspecialchars($b['source']) ?>" data-status="<?= $b['status'] ?>" data-search="<?= htmlspecialchars(strtolower(formatBookingNumber($b).' '.$b['guest_name'].' '.$b['room_name'].' '.($b['booking_ref']??''))) ?>">
+          <td class="muted" style="white-space:nowrap;font-weight:600"><?= htmlspecialchars(formatBookingNumber($b)) ?></td>
           <td style="font-weight:600;white-space:nowrap"><?= htmlspecialchars($b['room_name']) ?></td>
           <td><?= $b['check_in'] ?></td>
           <td><?= $b['check_out'] ?></td>
@@ -4751,10 +4754,10 @@ function showBookingModal(b) {
 
   window._activeBookingData = b;
 
-  document.getElementById('bkMTitle').textContent = b.guest_name || 'Booking #' + b.id;
+  document.getElementById('bkMTitle').textContent = b.guest_name || ('Booking ' + (b.booking_no || ('#' + b.id)));
   document.getElementById('bkMSub').innerHTML =
     '<span style="background:' + srcColor + ';color:#fff;padding:.15rem .45rem;border-radius:4px;font-size:.72rem;font-weight:700">' + srcName + '</span>' +
-    '&nbsp; ' + (b.room_name || '') + ' &nbsp;<span style="color:var(--text-muted)">#' + b.id + '</span>';
+    '&nbsp; ' + (b.room_name || '') + ' &nbsp;<span style="color:var(--text-muted);font-weight:600">' + (b.booking_no || ('#' + b.id)) + '</span>';
 
   document.getElementById('bkMBody').innerHTML = `
     <div class="bk-detail-grid">
@@ -4853,7 +4856,8 @@ window._editRoomOptions = {};
 function openEditBookingModal(b, focusRoom = false) {
   if (!b) return;
   document.getElementById('editBkId').value = b.id || '';
-  document.getElementById('editModalTitle').textContent = (focusRoom ? '🔄 Change Room — Booking #' : '✏️ Edit Booking #') + (b.id || '');
+  const bkLabel = b.booking_no || ('#' + (b.id || ''));
+  document.getElementById('editModalTitle').textContent = (focusRoom ? '🔄 Change Room — Booking ' : '✏️ Edit Booking ') + bkLabel;
   const roomSel = document.getElementById('editBkRoom');
   if (roomSel) {
     // Restore base room labels before fresh availability annotations arrive

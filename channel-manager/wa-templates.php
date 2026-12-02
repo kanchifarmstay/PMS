@@ -39,7 +39,7 @@ function waConfig(): array {
             'numbers' => ADMIN_ALERT_WA_NUMBERS, 'language' => 'en'];
 }
 
-function waBookingNo(array $b): string { return str_pad((string)$b['id'], 4, '0', STR_PAD_LEFT); }
+function waBookingNo(array $b): string { return formatBookingParam($b); }
 function waDate(string $d): string { return date('D, d M Y', strtotime($d)); }
 function waMoney(float $v): string { return number_format($v, $v == floor($v) ? 0 : 2); }
 function waBalance(array $b): float { return max(0.0, (float)($b['amount'] ?? 0) - (float)($b['amount_paid'] ?? 0)); }
