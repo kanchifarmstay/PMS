@@ -114,11 +114,11 @@ function gstReturn(string $spec, bool $inclusive = true): array {
     $lines = [];   // the register: one row per taxable line
     $checks = [];  // things a person should look at before filing
     $otaStays = []; // source => booking ids, for one reminder per OTA
-    $add = function (array $base, array $items, bool $incl) use (&$lines): void {
-        $c = computeBill($items, $incl);
+    $add = function (array $base, array $items, bool $incl, bool $igst = false) use (&$lines): void {
+        $c = computeBill($items, $incl, $igst);
         foreach ($c['lines'] as $l) {
             $lines[] = $base + ['sac' => $l['sac'], 'gst' => (int)$l['gst'], 'desc' => $l['desc'],
-                'taxable' => $l['taxable'], 'cgst' => $l['cgst'], 'sgst' => $l['sgst']];
+                'taxable' => $l['taxable'], 'cgst' => $l['cgst'], 'sgst' => $l['sgst'], 'igst' => $l['igst']];
         }
     };
 
@@ -195,12 +195,12 @@ function gstReturn(string $spec, bool $inclusive = true): array {
         }
         $add(['booking_id' => (int)($row['booking_id'] ?? 0), 'guest' => $guest, 'room' => (string)($data['stay']['room_name'] ?? ''),
               'source' => $src, 'date' => $row['invoice_date'], 'kind' => 'bill', 'invoice_no' => $row['invoice_no'], 'customer_gstin' => $gstin],
-            $data['items'] ?? [], (bool)($data['inclusive'] ?? true));
+            $data['items'] ?? [], (bool)($data['inclusive'] ?? true), !empty($data['igst']));
     }
 
     // Totals and the tables of the return.
-    $zero = ['taxable' => 0, 'cgst' => 0, 'sgst' => 0];
-    $sum = function (array &$into, array $l): void { foreach (['taxable', 'cgst', 'sgst'] as $k) $into[$k] += $l[$k]; };
+    $zero = ['taxable' => 0, 'cgst' => 0, 'sgst' => 0, 'igst' => 0];
+    $sum = function (array &$into, array $l): void { foreach (['taxable', 'cgst', 'sgst', 'igst'] as $k) $into[$k] += $l[$k]; };
     $total = $zero;
     $byMonth = array_fill_keys($p['months'], $zero);
     $b2cs = []; $b2b = []; $hsn = ['b2b' => [], 'b2c' => []]; $eco = [];
@@ -237,7 +237,7 @@ function gstReturn(string $spec, bool $inclusive = true): array {
         'registered_from' => $reg,
         'from'     => $from,
         'to'       => $to,
-        'total'    => $total + ['tax' => $total['cgst'] + $total['sgst']],
+        'total'    => $total + ['tax' => $total['igst'] + $total['cgst'] + $total['sgst']],
         'by_month' => $byMonth,
         'b2cs'     => array_values($b2cs),
         'b2b'      => array_values($b2b),

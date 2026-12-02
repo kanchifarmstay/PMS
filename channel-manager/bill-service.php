@@ -160,14 +160,15 @@ function normaliseBillItems(array $rows): array {
 }
 
 /**
- * The arithmetic. Each line is split into taxable value and tax, the tax into
- * CGST and SGST (the odd paisa goes to SGST so the halves always sum to the
- * tax), and the grand total is rounded to the rupee with the round-off shown.
+ * The arithmetic. Each line is split into taxable value and tax; intra-state
+ * supplies split tax into CGST and SGST (odd paisa to SGST so halves always sum
+ * to the tax), while inter-state supplies put the full tax into IGST. The grand
+ * total is rounded to the rupee with the round-off shown.
  */
-function computeBill(array $items, bool $inclusive): array {
+function computeBill(array $items, bool $inclusive, bool $igst = false): array {
     $lines = [];
     $byRate = [];
-    $taxable = $cgst = $sgst = 0;
+    $taxable = $cgst = $sgst = $igstTot = 0;
     foreach ($items as $item) {
         $gross = (int)round($item['qty'] * $item['rate']);
         $r = (int)$item['gst'];
@@ -178,24 +179,34 @@ function computeBill(array $items, bool $inclusive): array {
             $lineTaxable = $gross;
             $lineTax = (int)round($gross * $r / 100);
         }
-        $lineCgst = intdiv($lineTax, 2);
-        $lineSgst = $lineTax - $lineCgst;
+        if ($igst) {
+            $lineCgst = 0;
+            $lineSgst = 0;
+            $lineIgst = $lineTax;
+        } else {
+            $lineCgst = intdiv($lineTax, 2);
+            $lineSgst = $lineTax - $lineCgst;
+            $lineIgst = 0;
+        }
         $lines[] = $item + [
             'taxable' => $lineTaxable,
             'cgst'    => $lineCgst,
             'sgst'    => $lineSgst,
+            'igst'    => $lineIgst,
             'total'   => $lineTaxable + $lineTax,
         ];
         $key = $item['sac'] . '|' . $r;
-        $byRate[$key] ??= ['sac' => $item['sac'], 'gst' => $r, 'taxable' => 0, 'cgst' => 0, 'sgst' => 0];
+        $byRate[$key] ??= ['sac' => $item['sac'], 'gst' => $r, 'taxable' => 0, 'cgst' => 0, 'sgst' => 0, 'igst' => 0];
         $byRate[$key]['taxable'] += $lineTaxable;
         $byRate[$key]['cgst']    += $lineCgst;
         $byRate[$key]['sgst']    += $lineSgst;
+        $byRate[$key]['igst']    += $lineIgst;
         $taxable += $lineTaxable;
         $cgst += $lineCgst;
         $sgst += $lineSgst;
+        $igstTot += $lineIgst;
     }
-    $exact = $taxable + $cgst + $sgst;
+    $exact = $taxable + $cgst + $sgst + $igstTot;
     $grand = (int)(round($exact / 100) * 100);
     return [
         'lines'       => $lines,
@@ -203,7 +214,8 @@ function computeBill(array $items, bool $inclusive): array {
         'taxable'     => $taxable,
         'cgst'        => $cgst,
         'sgst'        => $sgst,
-        'tax'         => $cgst + $sgst,
+        'igst'        => $igstTot,
+        'tax'         => $cgst + $sgst + $igstTot,
         'round_off'   => $grand - $exact,
         'grand'       => $grand,
     ];
@@ -272,6 +284,7 @@ function billDraftFromBooking(array $b): array {
             'ref'       => (string)($b['booking_ref'] ?? ''),
         ],
         'inclusive' => true,
+        'igst'      => false,
         'items' => array_merge($amount > 0 ? [[
             'desc' => $desc, 'sac' => '996311', 'qty' => $qty, 'rate' => $rate,
             'gst' => bookingRoomGstRate($b, intdiv($amount, $nights), true),
@@ -287,7 +300,7 @@ function emptyBillDraft(): array {
         'booking_id' => null, 'invoice_date' => date('Y-m-d'),
         'guest' => ['name' => '', 'phone' => '', 'email' => '', 'address' => '', 'gstin' => ''],
         'stay'  => ['room_name' => '', 'check_in' => '', 'check_out' => '', 'ref' => ''],
-        'inclusive' => true, 'items' => [], 'paid' => 0, 'payment_method' => '', 'notes' => '',
+        'inclusive' => true, 'igst' => false, 'items' => [], 'paid' => 0, 'payment_method' => '', 'notes' => '',
     ];
 }
 
@@ -323,6 +336,7 @@ function billFromInput(array $in): array {
             'ref'       => mb_substr(trim((string)($in['booking_ref'] ?? '')), 0, 80),
         ],
         'inclusive'      => !empty($in['inclusive']),
+        'igst'           => !empty($in['igst']) || strtolower(trim((string)($in['tax_type'] ?? ''))) === 'igst',
         'items'          => $items,
         'paid'           => max(0, rupeesToPaise($in['paid'] ?? 0)),
         'payment_method' => mb_substr(trim((string)($in['payment_method'] ?? '')), 0, 40),
@@ -337,7 +351,7 @@ function billFromInput(array $in): array {
  */
 function saveBill(array $bill, ?int $id = null): int {
     $db = getDB();
-    $totals = computeBill($bill['items'], $bill['inclusive']);
+    $totals = computeBill($bill['items'], $bill['inclusive'], !empty($bill['igst']));
     $fy = financialYear($bill['invoice_date']);
     $owned = kfsBeginTransaction($db);
     try {
@@ -424,7 +438,7 @@ function billStayLabel(array $bill): string {
 
 function billInvoiceTemplatePayload(array $row, string $to, string $template, string $lang): array {
     $bill = $row['data'];
-    $grand = computeBill($bill['items'], (bool)$bill['inclusive'])['grand'];
+    $grand = computeBill($bill['items'], (bool)$bill['inclusive'], !empty($bill['igst']))['grand'];
     $total = fmtPaise($grand, false);
     if (str_ends_with($total, '.00')) $total = substr($total, 0, -3);
     $params = [

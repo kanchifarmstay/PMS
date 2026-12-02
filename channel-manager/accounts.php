@@ -100,11 +100,11 @@ if ($view === 'collections') {
         header('Content-Disposition: attachment; filename="gst-register-' . $r['period']['from'] . '-to-' . $r['period']['to'] . '.csv"');
         $out = fopen('php://output', 'w');
         $r2 = fn(int $p) => number_format($p / 100, 2, '.', '');
-        fputcsv($out, ['Date', 'Booking', 'Guest', 'Room', 'Booked via', 'Line', 'Invoice no', 'Customer GSTIN', 'SAC', 'GST %', 'Taxable value', 'CGST', 'SGST', 'Total']);
+        fputcsv($out, ['Date', 'Booking', 'Guest', 'Room', 'Booked via', 'Line', 'Invoice no', 'Customer GSTIN', 'SAC', 'GST %', 'Taxable value', 'IGST', 'CGST', 'SGST', 'Total']);
         foreach ($r['lines'] as $l) {
             fputcsv($out, [$l['date'], $l['booking_id'] ? formatBookingRefById((int)$l['booking_id']) : '', $l['guest'], $l['room'],
                 $l['source'] !== '' ? waSourceLabel($l['source']) : '', $l['desc'], $l['invoice_no'], $l['customer_gstin'], $l['sac'], $l['gst'],
-                $r2($l['taxable']), $r2($l['cgst']), $r2($l['sgst']), $r2($l['taxable'] + $l['cgst'] + $l['sgst'])]);
+                $r2($l['taxable']), $r2($l['igst'] ?? 0), $r2($l['cgst']), $r2($l['sgst']), $r2($l['taxable'] + ($l['igst'] ?? 0) + $l['cgst'] + $l['sgst'])]);
         }
         exit;
     }
@@ -114,11 +114,11 @@ if ($view === 'collections') {
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="gst-invoices-' . $month . '.csv"');
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['Invoice no', 'Invoice date', 'Customer', 'Customer GSTIN', 'Place of supply', 'GST rates', 'Taxable value', 'CGST', 'SGST', 'Invoice total', 'Status']);
+        fputcsv($out, ['Invoice no', 'Invoice date', 'Customer', 'Customer GSTIN', 'Place of supply', 'GST rates', 'Taxable value', 'IGST', 'CGST', 'SGST', 'Invoice total', 'Status']);
         $biz = billProfile();
         foreach ($g['invoices'] as $i) {
             fputcsv($out, [$i['invoice_no'], $i['date'], $i['customer'], $i['gstin'], $biz['state_code'] . '-' . $biz['state'], $i['rates'],
-                number_format($i['taxable'] / 100, 2, '.', ''), number_format($i['cgst'] / 100, 2, '.', ''), number_format($i['sgst'] / 100, 2, '.', ''),
+                number_format($i['taxable'] / 100, 2, '.', ''), number_format(($i['igst'] ?? 0) / 100, 2, '.', ''), number_format($i['cgst'] / 100, 2, '.', ''), number_format($i['sgst'] / 100, 2, '.', ''),
                 number_format($i['total'] / 100, 2, '.', ''), $i['status']]);
         }
         exit;
@@ -361,34 +361,34 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
 
     <h3>4A · B2B invoices <small>(guests who gave their own GSTIN)</small></h3>
     <div class="tbl"><table>
-      <thead><tr><th>Customer GSTIN</th><th>Name</th><th>Invoice no</th><th>Date</th><th>Rate</th><th class="num">Taxable</th><th class="num">CGST</th><th class="num">SGST</th><th>POS</th></tr></thead>
+      <thead><tr><th>Customer GSTIN</th><th>Name</th><th>Invoice no</th><th>Date</th><th>Rate</th><th class="num">Taxable</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th><th>POS</th></tr></thead>
       <tbody>
       <?php foreach ($r['b2b'] as $i): ?>
-        <tr><td><?= ah($i['gstin']) ?></td><td><?= ah($i['guest']) ?></td><td><?= ah($i['invoice_no']) ?></td><td><?= ah($i['date']) ?></td><td><?= ah(implode(', ', array_map(fn($g) => $g . '%', array_keys($i['rates'])))) ?></td><td class="num"><?= $rr($i['taxable']) ?></td><td class="num"><?= $rr($i['cgst']) ?></td><td class="num"><?= $rr($i['sgst']) ?></td><td><?= ah($pos) ?></td></tr>
+        <tr><td><?= ah($i['gstin']) ?></td><td><?= ah($i['guest']) ?></td><td><?= ah($i['invoice_no']) ?></td><td><?= ah($i['date']) ?></td><td><?= ah(implode(', ', array_map(fn($g) => $g . '%', array_keys($i['rates'])))) ?></td><td class="num"><?= $rr($i['taxable']) ?></td><td class="num"><?= $rr($i['igst'] ?? 0) ?></td><td class="num"><?= $rr($i['cgst']) ?></td><td class="num"><?= $rr($i['sgst']) ?></td><td><?= ah($pos) ?></td></tr>
       <?php endforeach; ?>
-      <?php if (!$r['b2b']): ?><tr><td colspan="9" class="muted">None — leave table 4A empty.</td></tr><?php endif; ?>
+      <?php if (!$r['b2b']): ?><tr><td colspan="10" class="muted">None — leave table 4A empty.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
 
     <h3>7 · B2C (Others) <small>(everyone else, one line per rate)</small></h3>
     <div class="tbl"><table>
-      <thead><tr><th>Place of supply</th><th>Rate</th><th class="num">Taxable value</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
+      <thead><tr><th>Place of supply</th><th>Rate</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
       <tbody>
       <?php foreach ($r['b2cs'] as $b): ?>
-        <tr><td><?= ah($pos) ?></td><td><?= (int)$b['gst'] ?>%</td><td class="num"><?= $rr($b['taxable']) ?></td><td class="num"><?= $rr($b['cgst']) ?></td><td class="num"><?= $rr($b['sgst']) ?></td></tr>
+        <tr><td><?= ah($pos) ?></td><td><?= (int)$b['gst'] ?>%</td><td class="num"><?= $rr($b['taxable']) ?></td><td class="num"><?= $rr($b['igst'] ?? 0) ?></td><td class="num"><?= $rr($b['cgst']) ?></td><td class="num"><?= $rr($b['sgst']) ?></td></tr>
       <?php endforeach; ?>
-      <?php if (!$r['b2cs']): ?><tr><td colspan="5" class="muted">No B2C sales.</td></tr><?php endif; ?>
+      <?php if (!$r['b2cs']): ?><tr><td colspan="6" class="muted">No B2C sales.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
 
     <h3>12 · HSN/SAC summary <small>(UQC "NA", quantity 0 for services)</small></h3>
     <div class="tbl"><table>
-      <thead><tr><th>Tab</th><th>SAC</th><th>Description</th><th>Rate</th><th class="num">Taxable value</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
+      <thead><tr><th>Tab</th><th>SAC</th><th>Description</th><th>Rate</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
       <tbody>
       <?php foreach (['b2c' => 'B2C', 'b2b' => 'B2B'] as $tab => $tabName) foreach ($r['hsn'][$tab] as $h): ?>
-        <tr><td><?= $tabName ?></td><td><?= ah($h['sac']) ?></td><td><?= ah($h['name']) ?></td><td><?= (int)$h['gst'] ?>%</td><td class="num"><?= $rr($h['taxable']) ?></td><td class="num"><?= $rr($h['cgst']) ?></td><td class="num"><?= $rr($h['sgst']) ?></td></tr>
+        <tr><td><?= $tabName ?></td><td><?= ah($h['sac']) ?></td><td><?= ah($h['name']) ?></td><td><?= (int)$h['gst'] ?>%</td><td class="num"><?= $rr($h['taxable']) ?></td><td class="num"><?= $rr($h['igst'] ?? 0) ?></td><td class="num"><?= $rr($h['cgst']) ?></td><td class="num"><?= $rr($h['sgst']) ?></td></tr>
       <?php endforeach; ?>
-      <?php if (!$r['hsn']['b2c'] && !$r['hsn']['b2b']): ?><tr><td colspan="7" class="muted">Nothing to report.</td></tr><?php endif; ?>
+      <?php if (!$r['hsn']['b2c'] && !$r['hsn']['b2b']): ?><tr><td colspan="8" class="muted">Nothing to report.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
 
@@ -429,7 +429,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <div class="tbl"><table>
       <thead><tr><th>Table</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
       <tbody>
-        <tr><td>3.1(a) Outward taxable supplies</td><td class="num"><?= $rr($t['taxable']) ?></td><td class="num">₹0</td><td class="num"><?= $rr($t['cgst']) ?></td><td class="num"><?= $rr($t['sgst']) ?></td></tr>
+        <tr><td>3.1(a) Outward taxable supplies</td><td class="num"><?= $rr($t['taxable']) ?></td><td class="num"><?= $rr($t['igst'] ?? 0) ?></td><td class="num"><?= $rr($t['cgst']) ?></td><td class="num"><?= $rr($t['sgst']) ?></td></tr>
         <tr><td>4 Eligible ITC</td><td class="num">—</td><td class="num">₹0</td><td class="num">₹0</td><td class="num">₹0</td></tr>
       </tbody>
     </table></div>
@@ -448,7 +448,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
         <thead><tr><th>Date</th><th>Booking</th><th>Guest</th><th>Line</th><th>Via</th><th>SAC</th><th>Rate</th><th class="num">Taxable</th><th class="num">GST</th></tr></thead>
         <tbody>
         <?php foreach ($r['lines'] as $l): ?>
-          <tr><td><?= ah($l['date']) ?></td><td><?= $l['booking_id'] ? '<a href="booking-payments.php?id=' . (int)$l['booking_id'] . '">#' . (int)$l['booking_id'] . '</a>' : '' ?></td><td><?= ah($l['guest']) ?></td><td><?= ah($l['desc']) ?><?= $l['invoice_no'] !== '' ? ' <span class="muted">' . ah($l['invoice_no']) . '</span>' : '' ?></td><td><?= $l['source'] !== '' ? ah(waSourceLabel($l['source'])) : '' ?></td><td><?= ah($l['sac']) ?></td><td><?= (int)$l['gst'] ?>%</td><td class="num"><?= $rr($l['taxable']) ?></td><td class="num"><?= $rr($l['cgst'] + $l['sgst']) ?></td></tr>
+          <tr><td><?= ah($l['date']) ?></td><td><?= $l['booking_id'] ? '<a href="booking-payments.php?id=' . (int)$l['booking_id'] . '">' . ah(formatBookingRefById((int)$l['booking_id'])) . '</a>' : '' ?></td><td><?= ah($l['guest']) ?></td><td><?= ah($l['desc']) ?><?= $l['invoice_no'] !== '' ? ' <span class="muted">' . ah($l['invoice_no']) . '</span>' : '' ?></td><td><?= $l['source'] !== '' ? ah(waSourceLabel($l['source'])) : '' ?></td><td><?= ah($l['sac']) ?></td><td><?= (int)$l['gst'] ?>%</td><td class="num"><?= $rr($l['taxable']) ?></td><td class="num"><?= $rr(($l['igst'] ?? 0) + $l['cgst'] + $l['sgst']) ?></td></tr>
         <?php endforeach; ?>
         </tbody>
       </table></div>
@@ -467,6 +467,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
   <div class="stats">
     <div class="stat"><b><?= (int)$t['count'] ?></b><span>Invoices issued<?= $t['cancelled'] ? ' · ' . (int)$t['cancelled'] . ' cancelled' : '' ?></span></div>
     <div class="stat"><b><?= ah(arupee($t['taxable'])) ?></b><span>Taxable value</span></div>
+    <?php if (($t['igst'] ?? 0) > 0): ?><div class="stat"><b><?= ah(arupee($t['igst'])) ?></b><span>IGST</span></div><?php endif; ?>
     <div class="stat"><b><?= ah(arupee($t['cgst'])) ?></b><span>CGST</span></div>
     <div class="stat"><b><?= ah(arupee($t['sgst'])) ?></b><span>SGST</span></div>
     <div class="stat"><b><?= ah(arupee($t['total'])) ?></b><span>Invoice value</span></div>
@@ -475,14 +476,14 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <h2>Tax by rate</h2>
     <div class="tbl">
     <table>
-      <thead><tr><th>GST rate</th><th>SAC</th><th class="num">Taxable value</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">Total tax</th></tr></thead>
+      <thead><tr><th>GST rate</th><th>SAC</th><th class="num">Taxable value</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">Total tax</th></tr></thead>
       <tbody>
-      <?php if (!$g['by_rate']): ?><tr><td colspan="6" class="muted">No invoices this month.</td></tr><?php endif; ?>
+      <?php if (!$g['by_rate']): ?><tr><td colspan="7" class="muted">No invoices this month.</td></tr><?php endif; ?>
       <?php foreach ($g['by_rate'] as $r): ?>
-        <tr><td><?= (int)$r['gst'] ?>%</td><td><?= ah($r['sac'] ?: '—') ?></td><td class="num"><?= ah(arupee($r['taxable'])) ?></td><td class="num"><?= ah(arupee($r['cgst'])) ?></td><td class="num"><?= ah(arupee($r['sgst'])) ?></td><td class="num"><?= ah(arupee($r['cgst'] + $r['sgst'])) ?></td></tr>
+        <tr><td><?= (int)$r['gst'] ?>%</td><td><?= ah($r['sac'] ?: '—') ?></td><td class="num"><?= ah(arupee($r['taxable'])) ?></td><td class="num"><?= ah(arupee($r['igst'] ?? 0)) ?></td><td class="num"><?= ah(arupee($r['cgst'])) ?></td><td class="num"><?= ah(arupee($r['sgst'])) ?></td><td class="num"><?= ah(arupee(($r['igst'] ?? 0) + $r['cgst'] + $r['sgst'])) ?></td></tr>
       <?php endforeach; ?>
       </tbody>
-      <?php if ($g['by_rate']): ?><tfoot><tr><td colspan="2">Total</td><td class="num"><?= ah(arupee($t['taxable'])) ?></td><td class="num"><?= ah(arupee($t['cgst'])) ?></td><td class="num"><?= ah(arupee($t['sgst'])) ?></td><td class="num"><?= ah(arupee($t['cgst'] + $t['sgst'])) ?></td></tr></tfoot><?php endif; ?>
+      <?php if ($g['by_rate']): ?><tfoot><tr><td colspan="2">Total</td><td class="num"><?= ah(arupee($t['taxable'])) ?></td><td class="num"><?= ah(arupee($t['igst'] ?? 0)) ?></td><td class="num"><?= ah(arupee($t['cgst'])) ?></td><td class="num"><?= ah(arupee($t['sgst'])) ?></td><td class="num"><?= ah(arupee(($t['igst'] ?? 0) + $t['cgst'] + $t['sgst'])) ?></td></tr></tfoot><?php endif; ?>
     </table>
     </div>
   </div>
@@ -490,14 +491,14 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <h2>Invoices</h2>
     <div class="tbl">
     <table>
-      <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>GSTIN</th><th class="num">Taxable</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">Total</th><th>Status</th></tr></thead>
+      <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>GSTIN</th><th class="num">Taxable</th><th class="num">IGST</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">Total</th><th>Status</th></tr></thead>
       <tbody>
-      <?php if (!$g['invoices']): ?><tr><td colspan="9" class="muted">No invoices this month.</td></tr><?php endif; ?>
+      <?php if (!$g['invoices']): ?><tr><td colspan="10" class="muted">No invoices this month.</td></tr><?php endif; ?>
       <?php foreach ($g['invoices'] as $i): ?>
         <tr class="<?= $i['status'] === 'cancelled' ? 'cancelled' : '' ?>">
           <td><a href="bill.php?id=<?= (int)$i['id'] ?>"><?= ah($i['invoice_no']) ?></a></td><td><?= ah(date('d M Y', strtotime($i['date']))) ?></td>
           <td><?= ah($i['customer']) ?></td><td><?= ah($i['gstin'] ?: '—') ?></td>
-          <td class="num"><?= ah(arupee($i['taxable'])) ?></td><td class="num"><?= ah(arupee($i['cgst'])) ?></td><td class="num"><?= ah(arupee($i['sgst'])) ?></td><td class="num"><?= ah(arupee($i['total'])) ?></td>
+          <td class="num"><?= ah(arupee($i['taxable'])) ?></td><td class="num"><?= ah(arupee($i['igst'] ?? 0)) ?></td><td class="num"><?= ah(arupee($i['cgst'])) ?></td><td class="num"><?= ah(arupee($i['sgst'])) ?></td><td class="num"><?= ah(arupee($i['total'])) ?></td>
           <td><?= ah(ucfirst($i['status'])) ?></td>
         </tr>
       <?php endforeach; ?>

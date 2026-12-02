@@ -173,23 +173,23 @@ function acctGstReport(string $month): array {
     $q->execute([$month]);
     $invoices = [];
     $byRate = [];
-    $tot = ['taxable' => 0, 'cgst' => 0, 'sgst' => 0, 'total' => 0, 'count' => 0, 'cancelled' => 0];
+    $tot = ['taxable' => 0, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'total' => 0, 'count' => 0, 'cancelled' => 0];
     foreach ($q->fetchAll() as $row) {
         $data = json_decode($row['data'], true) ?: [];
-        $c = computeBill($data['items'] ?? [], (bool)($data['inclusive'] ?? true));
+        $c = computeBill($data['items'] ?? [], (bool)($data['inclusive'] ?? true), !empty($data['igst']));
         $cancelled = $row['status'] === 'cancelled';
         $invoices[] = ['id' => (int)$row['id'], 'invoice_no' => $row['invoice_no'], 'date' => $row['invoice_date'],
             'customer' => $data['guest']['name'] ?? $row['guest_name'], 'gstin' => $data['guest']['gstin'] ?? '',
-            'taxable' => $c['taxable'], 'cgst' => $c['cgst'], 'sgst' => $c['sgst'], 'total' => $c['grand'],
+            'taxable' => $c['taxable'], 'cgst' => $c['cgst'], 'sgst' => $c['sgst'], 'igst' => $c['igst'], 'total' => $c['grand'],
             'status' => $row['status'], 'rates' => implode(', ', array_unique(array_map(fn($s) => $s['gst'] . '%', $c['tax_summary'])))];
         if ($cancelled) { $tot['cancelled']++; continue; }
         $tot['count']++;
-        foreach (['taxable', 'cgst', 'sgst'] as $k) $tot[$k] += $c[$k];
+        foreach (['taxable', 'cgst', 'sgst', 'igst'] as $k) $tot[$k] += $c[$k];
         $tot['total'] += $c['grand'];
         foreach ($c['tax_summary'] as $s) {
             $k = $s['gst'] . '|' . $s['sac'];
-            $byRate[$k] ??= ['gst' => $s['gst'], 'sac' => $s['sac'], 'taxable' => 0, 'cgst' => 0, 'sgst' => 0];
-            foreach (['taxable', 'cgst', 'sgst'] as $f) $byRate[$k][$f] += $s[$f];
+            $byRate[$k] ??= ['gst' => $s['gst'], 'sac' => $s['sac'], 'taxable' => 0, 'cgst' => 0, 'sgst' => 0, 'igst' => 0];
+            foreach (['taxable', 'cgst', 'sgst', 'igst'] as $f) $byRate[$k][$f] += $s[$f];
         }
     }
     ksort($byRate);

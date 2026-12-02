@@ -3515,4 +3515,47 @@ test('booking numbers: Nov 2026+ bookings use per-villa short codes starting at 
     assertSame('WV-003', getBookingById($preId)['booking_no']);
 });
 
+test('bill: IGST option splits full tax into IGST on invoice, preview, and GST reports', function (): void {
+    getDB()->exec('DELETE FROM bills');
+    $parsed = billFromInput([
+        'guest_name' => 'Interstate Corporate',
+        'guest_gstin' => '29ABCDE1234F1Z5',
+        'invoice_date' => '2025-09-23',
+        'inclusive' => '1',
+        'tax_type' => 'igst',
+        'items' => [['desc' => 'Wooden Villa stay', 'sac' => '996311', 'qty' => '2', 'rate' => '4500', 'gst' => '5']],
+    ]);
+    assertTrue($parsed['igst']);
+    $calc = computeBill($parsed['items'], true, true);
+    assertSame(857143, $calc['taxable']);
+    assertSame(0, $calc['cgst']);
+    assertSame(0, $calc['sgst']);
+    assertSame(42857, $calc['igst']);
+    assertSame(900000, $calc['grand']);
+
+    $id = saveBill($parsed);
+    $html = renderBillPage(['id' => (string)$id]);
+    assertContains('<th>IGST</th>', $html);
+    assertContains('5% (IGST 5%)', $html);
+    assertContains('428.57', $html);
+    assertNotContains('<th>CGST</th>', $html);
+    assertNotContains('<th>SGST</th>', $html);
+
+    $form = renderBillPage(['new' => '1']);
+    assertContains('name="tax_type"', $form);
+    assertContains('value="igst"', $form);
+
+    // Accounts GST invoice report & GSTR-1/3B return separate IGST cleanly
+    $gstRep = acctGstReport('2025-09');
+    assertSame([857143, 42857, 0, 0], [
+        $gstRep['totals']['taxable'], $gstRep['totals']['igst'], $gstRep['totals']['cgst'], $gstRep['totals']['sgst'],
+    ]);
+    setSetting('gst_registered_from', '2000-01-01');
+    $ret = gstReturn('2025-09');
+    assertSame(42857, $ret['total']['igst']);
+    assertSame(0, $ret['total']['cgst']);
+    assertSame(0, $ret['total']['sgst']);
+    assertSame(42857, $ret['b2b'][0]['igst']);
+});
+
 runTests();

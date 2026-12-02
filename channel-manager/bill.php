@@ -91,6 +91,7 @@ if ($isAdmin && isset($_GET['profile']) && userCan('settings')) {
         'stay' => ['room_name' => $_POST['room_name'] ?? '', 'check_in' => $_POST['check_in'] ?? '',
                    'check_out' => $_POST['check_out'] ?? '', 'ref' => $_POST['booking_ref'] ?? ''],
         'inclusive' => !empty($_POST['inclusive']),
+        'igst' => !empty($_POST['igst']) || ($_POST['tax_type'] ?? '') === 'igst',
         'items' => array_map(fn($r) => ['desc' => (string)($r['desc'] ?? ''), 'sac' => (string)($r['sac'] ?? ''), 'qty' => (string)($r['qty'] ?? '1'),
             'rate' => rupeesToPaise($r['rate'] ?? 0), 'gst' => (int)($r['gst'] ?? 5)], array_values((array)($_POST['items'] ?? []))),
         'paid' => rupeesToPaise($_POST['paid'] ?? 0),
@@ -118,7 +119,8 @@ if ($mode === 'invoice') {
     if (!$row) { http_response_code(404); die('Bill not found.'); }
     $bill = $row['data'];
     $biz = ($bill['business'] ?? []) + $profile;
-    $calc = computeBill($bill['items'], (bool)$bill['inclusive']);
+    $isIgst = !empty($bill['igst']);
+    $calc = computeBill($bill['items'], (bool)$bill['inclusive'], $isIgst);
     $balance = max(0, $calc['grand'] - (int)$bill['paid']);
     $guestUrl = billToken($viewId) === '' ? '' : SITE_URL . '/channel-manager/bill.php?id=' . $viewId . '&token=' . billToken($viewId);
 }
@@ -344,7 +346,16 @@ if ($mode === 'invoice') {
 
     <div class="card">
       <h2>Items</h2>
-      <label class="check" style="margin-bottom:12px"><input type="checkbox" name="inclusive" value="1" id="inclusive" <?= $draft['inclusive'] ? 'checked' : '' ?>> Rates already include GST (the guest pays exactly the rate)</label>
+      <div class="grid" style="margin-bottom:12px;align-items:center">
+        <label class="check" style="margin:0"><input type="checkbox" name="inclusive" value="1" id="inclusive" <?= $draft['inclusive'] ? 'checked' : '' ?>> Rates already include GST (the guest pays exactly the rate)</label>
+        <div>
+          <label>GST Tax Type</label>
+          <select name="tax_type" id="taxType">
+            <option value="cgst_sgst" <?= empty($draft['igst']) ? 'selected' : '' ?>>CGST + SGST (Intra-state)</option>
+            <option value="igst" <?= !empty($draft['igst']) ? 'selected' : '' ?>>IGST (Inter-state)</option>
+          </select>
+        </div>
+      </div>
       <div class="tbl-wrap">
       <table class="items">
         <thead><tr><th class="c-desc">Description</th><th class="c-sac">SAC</th><th class="c-qty">Qty</th><th class="c-rate">Rate ₹</th><th class="c-gst">GST</th><th class="c-amt">Amount</th><th></th></tr></thead>
@@ -413,22 +424,25 @@ if ($mode === 'invoice') {
     // Mirrors computeBill() in bill-service.php. Preview only.
     function recalc() {
       var inclusive = document.getElementById('inclusive').checked;
-      var taxable = 0, cgst = 0, sgst = 0;
+      var isIgst = (document.getElementById('taxType')?.value || 'cgst_sgst') === 'igst';
+      var taxable = 0, cgst = 0, sgst = 0, igst = 0;
       Array.prototype.forEach.call(body.rows, function (tr) {
         var f = tr.querySelectorAll('input,select');
         var qty = parseFloat(f[2].value) || 0, rate = toPaise(f[3].value), r = parseInt(f[4].value, 10) || 0;
         var gross = Math.round(qty * rate), t, tax;
         if (inclusive) { t = Math.round(gross * 100 / (100 + r)); tax = gross - t; }
         else { t = gross; tax = Math.round(gross * r / 100); }
-        var c = Math.floor(tax / 2);
-        taxable += t; cgst += c; sgst += tax - c;
+        taxable += t;
+        if (isIgst) { igst += tax; }
+        else { var c = Math.floor(tax / 2); cgst += c; sgst += tax - c; }
         tr.querySelector('[data-amt]').textContent = rs(t + tax);
       });
-      var exact = taxable + cgst + sgst, grand = Math.round(exact / 100) * 100;
+      var exact = taxable + cgst + sgst + igst, grand = Math.round(exact / 100) * 100;
       var paid = toPaise(document.getElementById('paid').value);
       var html = '<div><span>Taxable value</span><span>' + rs(taxable) + '</span></div>' +
-        '<div><span>CGST</span><span>' + rs(cgst) + '</span></div>' +
-        '<div><span>SGST</span><span>' + rs(sgst) + '</span></div>';
+        (isIgst
+          ? '<div><span>IGST</span><span>' + rs(igst) + '</span></div>'
+          : '<div><span>CGST</span><span>' + rs(cgst) + '</span></div><div><span>SGST</span><span>' + rs(sgst) + '</span></div>');
       if (grand !== exact) html += '<div><span>Round off</span><span>' + rs(grand - exact) + '</span></div>';
       html += '<div class="grand"><span>Total</span><span>' + rs(grand) + '</span></div>';
       if (paid > 0) html += '<div><span>Received</span><span>' + rs(paid) + '</span></div><div><span>Balance</span><span>' + rs(Math.max(0, grand - paid)) + '</span></div>';
@@ -441,6 +455,7 @@ if ($mode === 'invoice') {
       if (e.target.hasAttribute('data-remove')) { e.target.closest('tr').remove(); recalc(); }
     });
     document.getElementById('inclusive').addEventListener('change', recalc);
+    if (document.getElementById('taxType')) document.getElementById('taxType').addEventListener('change', recalc);
     document.getElementById('paid').addEventListener('input', recalc);
     document.querySelectorAll('[data-preset]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -505,7 +520,7 @@ if ($mode === 'invoice') {
 
       <div class="tbl-wrap">
       <table class="inv">
-        <thead><tr><th>#</th><th>Description</th><th>SAC</th><th>Qty</th><th>Rate</th><th>Taxable</th><th>GST</th><th>CGST</th><th>SGST</th><th>Amount</th></tr></thead>
+        <thead><tr><th>#</th><th>Description</th><th>SAC</th><th>Qty</th><th>Rate</th><th>Taxable</th><th>GST</th><?php if ($isIgst): ?><th>IGST</th><?php else: ?><th>CGST</th><th>SGST</th><?php endif; ?><th>Amount</th></tr></thead>
         <tbody>
         <?php foreach ($calc['lines'] as $i => $l): ?>
           <tr>
@@ -516,8 +531,12 @@ if ($mode === 'invoice') {
             <td><?= fmtPaise((int)$l['rate'], false) ?></td>
             <td><?= fmtPaise($l['taxable'], false) ?></td>
             <td><?= (int)$l['gst'] ?>%</td>
+            <?php if ($isIgst): ?>
+            <td><?= fmtPaise($l['igst'], false) ?></td>
+            <?php else: ?>
             <td><?= fmtPaise($l['cgst'], false) ?></td>
             <td><?= fmtPaise($l['sgst'], false) ?></td>
+            <?php endif; ?>
             <td><b><?= fmtPaise($l['total'], false) ?></b></td>
           </tr>
         <?php endforeach; ?>
@@ -531,8 +550,12 @@ if ($mode === 'invoice') {
         </div>
         <div class="sum">
           <div><span>Taxable value</span><span><?= fmtPaise($calc['taxable']) ?></span></div>
+          <?php if ($isIgst): ?>
+          <div><span>IGST</span><span><?= fmtPaise($calc['igst']) ?></span></div>
+          <?php else: ?>
           <div><span>CGST</span><span><?= fmtPaise($calc['cgst']) ?></span></div>
           <div><span>SGST</span><span><?= fmtPaise($calc['sgst']) ?></span></div>
+          <?php endif; ?>
           <?php if ($calc['round_off'] !== 0): ?><div><span>Round off</span><span><?= fmtPaise($calc['round_off']) ?></span></div><?php endif; ?>
           <div class="grand"><span>Total</span><span><?= fmtPaise($calc['grand']) ?></span></div>
           <?php if ((int)$bill['paid'] > 0): ?>
@@ -545,17 +568,22 @@ if ($mode === 'invoice') {
       <div class="taxsum tbl-wrap">
         <h3>Tax summary</h3>
         <table class="inv">
-          <thead><tr><th>SAC</th><th>GST rate</th><th></th><th>Taxable value</th><th>CGST</th><th>SGST</th><th>Total tax</th></tr></thead>
+          <thead><tr><th>SAC</th><th>GST rate</th><th></th><th>Taxable value</th><?php if ($isIgst): ?><th>IGST</th><?php else: ?><th>CGST</th><th>SGST</th><?php endif; ?><th>Total tax</th></tr></thead>
           <tbody>
           <?php foreach ($calc['tax_summary'] as $s): $half = rtrim(rtrim(number_format($s['gst'] / 2, 1), '0'), '.'); ?>
             <tr>
               <td><?= h($s['sac'] ?: '—') ?></td>
-              <td><?= (int)$s['gst'] ?>% (<?= $half ?>% + <?= $half ?>%)</td>
+              <td><?= $isIgst ? ((int)$s['gst'] . '% (IGST ' . (int)$s['gst'] . '%)') : ((int)$s['gst'] . '% (' . $half . '% + ' . $half . '%)') ?></td>
               <td></td>
               <td><?= fmtPaise($s['taxable'], false) ?></td>
+              <?php if ($isIgst): ?>
+              <td><?= fmtPaise($s['igst'], false) ?></td>
+              <td><?= fmtPaise($s['igst'], false) ?></td>
+              <?php else: ?>
               <td><?= fmtPaise($s['cgst'], false) ?></td>
               <td><?= fmtPaise($s['sgst'], false) ?></td>
               <td><?= fmtPaise($s['cgst'] + $s['sgst'], false) ?></td>
+              <?php endif; ?>
             </tr>
           <?php endforeach; ?>
           </tbody>
