@@ -695,6 +695,47 @@ test('a merged whole-property block is dropped when its components explain every
     }
 });
 
+test('a merged whole-property Airbnb echo spanning component rooms and a direct group booking is removed', function (): void {
+    // Live case of 2026-12-02: consecutive PMS bookings on Wooden Villa (22-24),
+    // Wooden Cottage (24-26), and KanchiFarmStay Group Booking (26-28) caused
+    // Airbnb to export one merged "Airbnb (Not available)" 22-28 block on
+    // kanchi-farm-stay, which previously blocked every room from Dec 22 to 27.
+    resetAvailabilityData();
+    $db = getDB();
+    addBooking([
+        'room_id'=>'wooden-villa', 'room_name'=>ROOM_IDS['wooden-villa'],
+        'check_in'=>'2030-12-22', 'check_out'=>'2030-12-24',
+        'guest_name'=>'Villa Guest', 'source'=>'phone',
+    ]);
+    addBooking([
+        'room_id'=>'wooden-cottage', 'room_name'=>ROOM_IDS['wooden-cottage'],
+        'check_in'=>'2030-12-24', 'check_out'=>'2030-12-26',
+        'guest_name'=>'Cottage Guest', 'source'=>'whatsapp',
+    ]);
+    addBooking([
+        'room_id'=>'kanchi-farm-stay', 'room_name'=>ROOM_IDS['kanchi-farm-stay'],
+        'check_in'=>'2030-12-26', 'check_out'=>'2030-12-28',
+        'guest_name'=>'Group Guest', 'source'=>'whatsapp',
+    ]);
+    $db->prepare("INSERT INTO external_calendars (room_id, platform, ical_url) VALUES (?,?,?)")
+       ->execute(['kanchi-farm-stay', 'airbnb', 'https://example.com/group-merged-22-28.ics']);
+    $groupCalendar = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO external_blocks (calendar_id, room_id, platform, external_uid, check_in, check_out, summary) VALUES (?,?,?,?,?,?,?)")
+       ->execute([$groupCalendar, 'kanchi-farm-stay', 'airbnb', 'group-22-28', '2030-12-22', '2030-12-28', 'Airbnb (Not available)']);
+
+    assertSame(1, removeSharedAirbnbEchoBlocks($db));
+    assertSame(0, (int)$db->query('SELECT COUNT(*) FROM external_blocks')->fetchColumn());
+
+    // Free rooms remain bookable Dec 22-26; only their booked rooms stay closed.
+    assertTrue(isInventoryAvailable('natures-nest', '2030-12-22', '2030-12-26'));
+    assertTrue(isInventoryAvailable('wooden-cottage', '2030-12-22', '2030-12-24'));
+    assertFalse(isInventoryAvailable('wooden-villa', '2030-12-22', '2030-12-24'));
+    assertTrue(isInventoryAvailable('wooden-villa', '2030-12-24', '2030-12-26'));
+    assertFalse(isInventoryAvailable('wooden-cottage', '2030-12-24', '2030-12-26'));
+    // Dec 26-28 stays closed for everyone due to the genuine kanchi-farm-stay booking.
+    assertFalse(isInventoryAvailable('natures-nest', '2030-12-26', '2030-12-28'));
+});
+
 test('a whole-property block is kept when one of its nights is unexplained', function (): void {
     // Same shape as the merged block above but a night longer. Dropping it
     // would sell ten rooms for a night nothing accounts for.

@@ -263,9 +263,11 @@ function removeSharedAirbnbEchoBlocks(?PDO $db = null, ?string $today = null): i
                 $covered = false;
                 break;
             }
-            $explained = false;
-            foreach ($components as $component) {
-                if (isset($occupiedByRoom[$component][$night])) { $explained = true; break; }
+            $explained = isset($occupiedByRoom[(string)$row['room_id']][$night]);
+            if (!$explained) {
+                foreach ($components as $component) {
+                    if (isset($occupiedByRoom[$component][$night])) { $explained = true; break; }
+                }
             }
             if (!$explained) { $covered = false; break; }
         }
