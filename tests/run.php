@@ -1796,14 +1796,16 @@ test('bill: the registered address prints by default, and a missing PIN is flagg
     assertContains('no PIN code', renderBillPage([]));
 });
 
-test('bill: the printed invoice carries the logo, GSTIN, phone numbers, and totals', function (): void {
+test('bill: the printed invoice carries the logo, GSTIN, phone numbers, and totals without printing the booking number', function (): void {
     getDB()->exec('DELETE FROM bills');
-    $id = saveBill(sampleBill());
+    $bk = ownBooking(['room_id' => 'wooden-cottage', 'room_name' => 'Wooden Cottage', 'check_in' => '2030-09-20', 'check_out' => '2030-09-22']);
+    $id = saveBill(sampleBill(['booking_id' => (int)$bk['id']]));
     $html = renderBillPage(['id' => (string)$id]);
     foreach (['assets/images/logo.png', 'TAX INVOICE', '33BFYPP2186L1ZM', '+91 6383726094', '+91 8825775747',
               'KFS-001', 'Test Guest', 'Chithathur Village', 'Tiruvannamalai District', 'Rupees Nine Thousand Only', '9,000.00', '2.5% + 2.5%'] as $needle) {
         assertContains($needle, $html, "invoice should show {$needle}");
     }
+    assertNotContains('Booking ' . formatBookingNumber($bk), $html, 'booking number is omitted from printed invoice');
     assertNotContains('Place of supply', $html, 'place of supply is not printed on the invoice');
     assertNotContains('Warning', $html);
     assertNotContains('Fatal', $html);

@@ -512,8 +512,7 @@ if ($mode === 'invoice') {
             <?php if ($bill['stay']['room_name'] !== ''): ?><b><?= h($bill['stay']['room_name']) ?></b><br><?php endif; ?>
             <?php if ($bill['stay']['check_in'] !== ''): ?>Check-in: <?= h(date('d M Y', strtotime($bill['stay']['check_in']))) ?><br><?php endif; ?>
             <?php if ($bill['stay']['check_out'] !== ''): ?>Check-out: <?= h(date('d M Y', strtotime($bill['stay']['check_out']))) ?><br><?php endif; ?>
-            <?php if (!empty($bill['booking_id'])): ?>Booking <?= h(formatBookingRefById((int)$bill['booking_id'])) ?><?= $bill['stay']['ref'] !== '' ? ' · Ref ' . h($bill['stay']['ref']) : '' ?><br>
-            <?php elseif ($bill['stay']['ref'] !== ''): ?>Ref: <?= h($bill['stay']['ref']) ?><br><?php endif; ?>
+            <?php if (($bill['stay']['ref'] ?? '') !== ''): ?>Ref: <?= h($bill['stay']['ref']) ?><br><?php endif; ?>
           </div>
         </div>
       </div>
