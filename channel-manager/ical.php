@@ -69,6 +69,8 @@ const IGNORED_EXTERNAL_UIDS = [
     // 2026-10-30: Airbnb whole-property echo block from deleted Nature's Nest booking #525
     '7f662ec65913-c9c37f3f041ea4694d0764b4b1dbf3d5@airbnb.com',
     '7f662ec65913-fc72dc4e5cf7e6f0cd4773a1e32cf265@airbnb.com',
+    // 2026-12-03: Airbnb whole-property echo block (Dec 4-5) fanned across all listings after Nature's Nest #538 was deleted
+    '7f662ec65913-e90c73e27bd79b14730c1a3721260173@airbnb.com',
 ];
 
 function normalizeIcalBlocks(string $raw, array $calendar, ?string $today = null): array
