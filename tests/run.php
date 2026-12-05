@@ -3579,4 +3579,42 @@ test('bill: IGST option splits full tax into IGST on invoice, preview, and GST r
     assertSame(42857, $ret['b2b'][0]['igst']);
 });
 
+test('bill: quick date update works on list and invoice views and enforces FY/status rules', function (): void {
+    getDB()->exec('DELETE FROM bills');
+    $id = saveBill(billFromInput([
+        'guest_name' => 'Date Test Guest',
+        'invoice_date' => '2025-09-10',
+        'items' => [['desc' => 'Wooden Villa stay', 'sac' => '996311', 'qty' => '1', 'rate' => '5000', 'gst' => '5']],
+    ]));
+
+    // Both list and invoice views include the quick date update form
+    $listHtml = renderBillPage([]);
+    assertContains('name="action" value="update_bill_date"', $listHtml);
+    assertContains('value="2025-09-10"', $listHtml);
+    $invHtml = renderBillPage(['id' => (string)$id]);
+    assertContains('name="action" value="update_bill_date"', $invHtml);
+    assertContains('value="invoice"', $invHtml);
+
+    // Valid date within same FY updates both column and JSON payload
+    updateBillDate($id, '2025-09-25');
+    $updated = getBill($id);
+    assertSame('2025-09-25', $updated['invoice_date']);
+    assertSame('2025-09-25', $updated['data']['invoice_date']);
+
+    // Invalid date and cross-FY date are rejected
+    $rejectedInvalid = false;
+    try { updateBillDate($id, '2025-02-30'); } catch (InvalidArgumentException $e) { $rejectedInvalid = true; }
+    assertTrue($rejectedInvalid, 'Expected invalid date to be rejected');
+
+    $rejectedFy = false;
+    try { updateBillDate($id, '2026-04-01'); } catch (InvalidArgumentException $e) { $rejectedFy = true; }
+    assertTrue($rejectedFy, 'Expected cross-FY date to be rejected');
+
+    // Cancelled bill cannot have its date updated
+    cancelBill($id);
+    $rejectedCancelled = false;
+    try { updateBillDate($id, '2025-09-26'); } catch (InvalidArgumentException $e) { $rejectedCancelled = true; }
+    assertTrue($rejectedCancelled, 'Expected cancelled bill date update to be rejected');
+});
+
 runTests();

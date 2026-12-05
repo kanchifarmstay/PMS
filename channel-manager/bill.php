@@ -49,6 +49,16 @@ if ($isAdmin && $_SERVER['REQUEST_METHOD'] === 'POST') {
             kfsAudit($editId ? 'bill_edited' : 'bill_issued', 'bill', $id, (string)(getBill($id)['invoice_no'] ?? ''));
             header('Location: bill.php?id=' . $id . '&saved=1'); exit;
         }
+        if ($act === 'update_bill_date') {
+            $id = (int)($_POST['bill_id'] ?? 0);
+            $newDate = trim((string)($_POST['invoice_date'] ?? ''));
+            updateBillDate($id, $newDate);
+            kfsAudit('bill_date_updated', 'bill', $id, (string)(getBill($id)['invoice_no'] ?? '') . ' -> ' . $newDate);
+            $redirect = ($_POST['return_to'] ?? '') === 'invoice'
+                ? 'bill.php?id=' . $id . '&date_updated=1'
+                : 'bill.php?date_updated=1';
+            header('Location: ' . $redirect); exit;
+        }
         if ($act === 'cancel_bill') {
             cancelBill((int)$_POST['bill_id']);
             kfsAudit('bill_cancelled', 'bill', (int)$_POST['bill_id'], (string)(getBill((int)$_POST['bill_id'])['invoice_no'] ?? ''));
@@ -175,6 +185,9 @@ if ($mode === 'invoice') {
   .check input { width: auto; }
   .actionbar { position: fixed; left: 0; right: 0; bottom: 0; background: #1a2e1a; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; box-shadow: 0 -4px 20px rgba(0,0,0,.2); z-index: 10; }
   .actionbar .hint { color: rgba(255,255,255,.55); font-size: 12px; margin-right: auto; align-self: center; }
+  .date-inline { display: inline-flex; gap: 6px; align-items: center; }
+  .date-inline input[type="date"] { width: auto; padding: 4px 8px; font-size: 12px; }
+  .actionbar .date-inline input[type="date"] { padding: 6px 8px; font-size: 13px; }
 
   /* ── Invoice ── */
   .invoice { position: relative; max-width: 820px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 4px 32px rgba(0,0,0,.12); overflow: hidden; }
@@ -247,6 +260,8 @@ if ($mode === 'invoice') {
     <a class="btn" href="bill.php?profile=1">⚙️ Business details</a>
     <a class="btn btn-primary" href="bill.php?new=1">+ New bill</a>
   </div>
+  <?php if ($error): ?><div class="flash flash-err"><?= h($error) ?></div><?php endif; ?>
+  <?php if (isset($_GET['date_updated'])): ?><div class="flash flash-ok">Invoice date updated.</div><?php endif; ?>
   <?php if (billAddressNeedsPin($profile['address'])): ?>
   <div class="flash flash-err">The address on your bills has no PIN code. A GST invoice needs the full postal address — <a href="bill.php?profile=1">add the 6-digit PIN in Business details</a>.</div>
   <?php endif; ?>
@@ -262,7 +277,20 @@ if ($mode === 'invoice') {
       <?php foreach ($bills as $b): ?>
         <tr>
           <td><a href="bill.php?id=<?= (int)$b['id'] ?>"><b><?= h($b['invoice_no']) ?></b></a></td>
-          <td><?= h(date('d M Y', strtotime($b['invoice_date']))) ?></td>
+          <td>
+            <?php if ($b['status'] !== 'cancelled'): ?>
+              <form method="POST" class="date-inline">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="update_bill_date">
+                <input type="hidden" name="bill_id" value="<?= (int)$b['id'] ?>">
+                <input type="hidden" name="return_to" value="list">
+                <input type="date" name="invoice_date" value="<?= h($b['invoice_date']) ?>" aria-label="Invoice date for <?= h($b['invoice_no']) ?>" required>
+                <button class="btn btn-sm" type="submit">Update</button>
+              </form>
+            <?php else: ?>
+              <?= h(date('d M Y', strtotime($b['invoice_date']))) ?>
+            <?php endif; ?>
+          </td>
           <td><?= h($b['guest_name']) ?></td>
           <td class="muted"><?= $b['booking_id'] ? h(formatBookingRefById((int)$b['booking_id'])) : '—' ?></td>
           <td style="text-align:right"><?= fmtPaise((int)$b['total_paise']) ?></td>
@@ -470,7 +498,9 @@ if ($mode === 'invoice') {
   </script>
 
 <?php else: /* invoice */ ?>
+  <?php if ($error): ?><div class="flash flash-err no-print"><?= h($error) ?></div><?php endif; ?>
   <?php if (isset($_GET['saved'])): ?><div class="flash flash-ok no-print">Bill <?= h($row['invoice_no']) ?> saved.</div><?php endif; ?>
+  <?php if (isset($_GET['date_updated'])): ?><div class="flash flash-ok no-print">Invoice date updated.</div><?php endif; ?>
   <?php if ($isAdmin && isset($_GET['wa_err'])): ?><div class="flash flash-err no-print"><?= h($_GET['wa_err']) ?></div><?php endif; ?>
   <?php if ($isAdmin && ($row['wa_sent_at'] ?? '') !== ''): ?><div class="flash flash-ok no-print">💬 <?= isset($_GET['wa']) ? 'Sent' : 'Last sent' ?> on WhatsApp to +<?= h($row['wa_sent_to']) ?> on <?= h(date('d M Y, g:i A', (kfsDbTimestamp($row['wa_sent_at']) ?? time()))) ?>.</div><?php endif; ?>
   <div class="invoice">
@@ -613,6 +643,14 @@ if ($mode === 'invoice') {
     <?php if ($isAdmin): ?>
       <a class="btn" href="bill.php">← Bills</a>
       <?php if ($row['status'] !== 'cancelled'): ?>
+        <form method="POST" class="date-inline">
+          <?= csrfField() ?>
+          <input type="hidden" name="action" value="update_bill_date">
+          <input type="hidden" name="bill_id" value="<?= (int)$row['id'] ?>">
+          <input type="hidden" name="return_to" value="invoice">
+          <input type="date" name="invoice_date" value="<?= h($row['invoice_date']) ?>" aria-label="Invoice date" required>
+          <button class="btn" type="submit">📅 Update date</button>
+        </form>
         <a class="btn" href="bill.php?edit=<?= (int)$row['id'] ?>">✏️ Edit</a>
         <form method="POST" style="display:inline" onsubmit="return confirm('Cancel invoice <?= h($row['invoice_no']) ?>? The number stays used and the bill is marked CANCELLED.')">
           <?= csrfField() ?>

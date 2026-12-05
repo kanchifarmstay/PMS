@@ -389,6 +389,33 @@ function cancelBill(int $id): void {
     getDB()->prepare("UPDATE bills SET status='cancelled', updated_at=datetime('now') WHERE id=?")->execute([$id]);
 }
 
+/** Update only the invoice_date of an existing active bill (stays in the same FY). */
+function updateBillDate(int $id, string $invoiceDate): void {
+    $parsed = DateTimeImmutable::createFromFormat('Y-m-d', $invoiceDate);
+    if (!$parsed || $parsed->format('Y-m-d') !== $invoiceDate) {
+        throw new InvalidArgumentException('Invoice date must be a valid YYYY-MM-DD date.');
+    }
+    $db = getDB();
+    $fy = financialYear($invoiceDate);
+    $owned = kfsBeginTransaction($db);
+    try {
+        $existing = getBill($id);
+        if (!$existing) throw new InvalidArgumentException('Bill not found.');
+        if ($existing['status'] === 'cancelled') throw new InvalidArgumentException('A cancelled invoice cannot be edited.');
+        if ($existing['fy'] !== $fy) {
+            throw new InvalidArgumentException("Invoice {$existing['invoice_no']} belongs to FY {$existing['fy']}; its date must stay in that year.");
+        }
+        $data = $existing['data'];
+        $data['invoice_date'] = $invoiceDate;
+        $db->prepare("UPDATE bills SET invoice_date=?, data=?, updated_at=datetime('now') WHERE id=?")
+           ->execute([$invoiceDate, json_encode($data, JSON_UNESCAPED_UNICODE), $id]);
+        kfsCommitTransaction($db, $owned);
+    } catch (Throwable $e) {
+        kfsRollbackTransaction($db, $owned);
+        throw $e;
+    }
+}
+
 function getBill(int $id): ?array {
     $stmt = getDB()->prepare("SELECT * FROM bills WHERE id = ?");
     $stmt->execute([$id]);
