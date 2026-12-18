@@ -755,6 +755,25 @@ test('ignored Airbnb echo UID for deleted Dec 4-5 booking is skipped and cleared
     assertSame([], normalizeIcalBlocks($ics, ['id' => 1, 'room_id' => 'natures-nest', 'platform' => 'airbnb'], '2026-12-03'));
 });
 
+test('ignored Airbnb echo UID for cancelled Dec 31 - Jan 1 booking is skipped and cleared', function (): void {
+    resetAvailabilityData();
+    $db = getDB();
+    $uid = '7f662ec65913-db22407c8b91f445505381b7614efd86@airbnb.com';
+    $rooms = ['natures-nest', 'tent', 'tranquil-retreat', 'white-villa', 'white-villa-room-2', 'wooden-cottage', 'wooden-villa'];
+    seedSharedAirbnbEcho($db, $rooms, '2026-12-31', '2027-01-02', $uid);
+
+    // removeSharedAirbnbEchoBlocks() clears any previously ingested copies of this UID.
+    removeSharedAirbnbEchoBlocks($db, '2026-12-18');
+    assertSame(0, (int)$db->query('SELECT COUNT(*) FROM external_blocks')->fetchColumn());
+    foreach ($rooms as $room) {
+        assertTrue(isInventoryAvailable($room, '2026-12-31', '2027-01-02'), "expected {$room} free on Dec 31 - Jan 1");
+    }
+
+    // Re-parsing an Airbnb iCal feed carrying that UID ignores it at import time.
+    $ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270102\r\nSUMMARY:Airbnb (Not available)\r\nUID:{$uid}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assertSame([], normalizeIcalBlocks($ics, ['id' => 1, 'room_id' => 'wooden-villa', 'platform' => 'airbnb'], '2026-12-18'));
+});
+
 test('a whole-property block is kept when one of its nights is unexplained', function (): void {
     // Same shape as the merged block above but a night longer. Dropping it
     // would sell ten rooms for a night nothing accounts for.
