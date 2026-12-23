@@ -185,6 +185,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <a class="btn tab <?= $view === 'gstr' ? 'on' : '' ?>" href="accounts.php?view=gstr">GST return</a>
     <a class="btn tab <?= $view === 'gst' ? 'on' : '' ?>" href="accounts.php?view=gst">GST invoices</a>
     <a class="btn tab <?= $view === 'summary' ? 'on' : '' ?>" href="accounts.php?view=summary">Monthly summary</a>
+    <a class="btn" href="property-report.php?year=2026">📊 Property report</a>
     <a class="btn" href="expenses.php">🧺 Expenses</a>
   </div>
 
