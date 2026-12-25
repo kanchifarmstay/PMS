@@ -1,6 +1,7 @@
 Options -Indexes
 
 RewriteEngine On
+RewriteRule ^favicon\.ico$ assets/images/logo.png [L]
 # Before the first media upload, serve an empty catalog. Never deploy over the live manifest.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^media/manifest\.json$ empty-media.json [L]
