@@ -1,0 +1,183 @@
+/* The legacy staff screens in the preview's look (pms-lab/tokens.css, theme "b"): cream paper, green
+   ink, serif titles, quiet outlined buttons and one amber main action. Loaded after admin.php's own
+   styles and after desk.css, only for a signed-in user. Markup is unchanged; this file only restyles. */
+body:has(.kbNav){--k-paper:#fefcf6;--k-card:#fffefa;--k-wash:#f5f0e5;--k-line:#e6e2d7;--k-border:#d3d4c5;--k-ink:#20392d;--k-sub:#616c60;--k-key:#205239;--k-hi:#e1edde;--k-amber:#f3b540;--k-on:#302409;--k-good:#286d43;--k-warn:#a34b28;--k-error:#b03241;
+ --card:var(--k-card);--border:var(--k-line);--text:var(--k-ink);--text-muted:var(--k-sub);--primary:#28573f;--primary-dark:var(--k-key);
+ background:var(--k-paper)!important;color:var(--k-ink);font-family:Desk,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+body:has(.kbNav) :is(h1,h2,h3){letter-spacing:-.03em}
+
+/* Page header under the menu */
+body:has(.kbNav) .kbInner .topbar{background:transparent;border-bottom:1px solid var(--k-line);padding:22px 3vw 18px;gap:16px;flex-wrap:wrap}
+body:has(.kbNav) .topbar-title{font:600 30px/1.15 Kanchi,Georgia,serif;letter-spacing:-.04em;color:var(--k-ink)}
+body:has(.kbNav) .topbar-right{gap:8px;flex-wrap:wrap;color:var(--k-sub)}
+body:has(.kbNav) .topbar-right>a,body:has(.kbNav) .sync-btn{display:inline-flex!important;align-items:center;min-height:38px!important;padding:0 14px!important;margin:0!important;border-radius:7px!important;border:1px solid var(--k-border)!important;background:#fff!important;color:var(--k-ink)!important;font:600 13px Desk,sans-serif!important;text-decoration:none!important;box-shadow:none!important;cursor:pointer}
+body:has(.kbNav) .topbar-right>a:hover,body:has(.kbNav) .sync-btn:hover{background:var(--k-hi)!important}
+body:has(.kbNav) .flash{background:var(--k-hi);color:var(--k-key);border:0;border-radius:9px;padding:12px 16px;font-weight:600}
+
+/* Panels, cards and stats */
+body:has(.kbNav) :is(.panel,.stat-card,.day-stat,.year-month-card){background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;box-shadow:none}
+body:has(.kbNav) .panel-hd{padding:16px 22px;border-bottom:1px solid var(--k-line);gap:12px;flex-wrap:wrap}
+body:has(.kbNav) .panel-hd h3{font:600 21px/1.25 Kanchi,Georgia,serif;letter-spacing:-.03em;color:var(--k-ink)}
+body:has(.kbNav) .panel-hd .sub,body:has(.kbNav) .muted{color:var(--k-sub)}
+body:has(.kbNav) .panel-bd{padding:20px 22px}
+body:has(.kbNav) .stat-card .stat-val,body:has(.kbNav) .ds-val{font:600 30px/1.1 Kanchi,Georgia,serif;color:var(--k-key);letter-spacing:-.03em}
+body:has(.kbNav) .stat-card .stat-lbl,body:has(.kbNav) .ds-lbl{color:var(--k-sub);font-size:12px}
+body:has(.kbNav) .section-label{color:var(--k-sub);font:700 11px Desk,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+
+/* Buttons: one green or amber main action, everything else outlined */
+body:has(.kbNav) .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 13px;border-radius:7px;border:1px solid var(--k-border);background:#fff;color:var(--k-ink);font:600 13px Desk,sans-serif;white-space:nowrap;text-decoration:none;opacity:1;transition:background .12s,border-color .12s}
+body:has(.kbNav) .btn:hover{opacity:1;background:var(--k-hi)}
+body:has(.kbNav) .btn-sm{min-height:32px;padding:0 10px;font-size:12.5px}
+body:has(.kbNav) :is(.btn-primary,.btn-copy,.btn-success){background:var(--k-key);border-color:var(--k-key);color:#fff}
+body:has(.kbNav) :is(.btn-primary,.btn-copy,.btn-success):hover{background:#173f2b}
+body:has(.kbNav) .btn-gold{background:var(--k-amber);border-color:#e3a533;color:var(--k-on)}
+body:has(.kbNav) .btn-gold:hover{background:#eaa92f}
+body:has(.kbNav) .btn-grey{background:#fff;color:var(--k-ink)}
+body:has(.kbNav) .btn-warn{background:#fff;color:var(--k-warn);border-color:#e2c3b0}
+body:has(.kbNav) .btn-warn:hover{background:#fbeee4}
+body:has(.kbNav) .btn-danger{background:#fff;color:var(--k-error);border-color:#e7c0c5}
+body:has(.kbNav) .btn-danger:hover{background:#fbe9eb}
+body:has(.kbNav) button[type=submit].btn-primary,body:has(.kbNav) form .btn-primary[type=submit]{min-height:40px}
+
+/* Forms */
+body:has(.kbNav) .fld label,body:has(.kbNav) .form-label{font-size:12px;font-weight:600;color:var(--k-sub)}
+body:has(.kbNav) :is(.fld input,.fld select,.fld textarea,.search-bar input,.search-bar select,.panel select,.panel input[type=text],.panel input[type=search],.panel input[type=date],.panel input[type=number],.panel input[type=email],.panel input[type=tel],.panel textarea){min-height:42px;padding:0 12px;border:1px solid var(--k-border);border-radius:7px;background:#fff;color:var(--k-ink);font:500 14px Desk,sans-serif;box-sizing:border-box}
+body:has(.kbNav) :is(.fld textarea,.panel textarea){padding:10px 12px;min-height:72px}
+body:has(.kbNav) :is(input,select,textarea):focus-visible{outline:2px solid #2f7a52;outline-offset:1px;border-color:var(--k-border)}
+
+/* Tables */
+body:has(.kbNav) .tbl-wrap{overflow-x:auto;overscroll-behavior-x:contain}
+body:has(.kbNav) .tbl{font-size:13px}
+body:has(.kbNav) .tbl th{background:var(--k-wash);color:var(--k-sub);font:700 11px Desk,sans-serif;letter-spacing:.06em;padding:11px 14px;border-bottom:1px solid var(--k-line)}
+body:has(.kbNav) .tbl td{padding:12px 14px;border-bottom:1px solid var(--k-line)}
+body:has(.kbNav) .tbl tr:hover td{background:#f9f6ee}
+body:has(.kbNav) .badge{border-radius:6px;font-weight:600;padding:3px 8px}
+
+/* All bookings: the action buttons stay on screen. The column is pinned to the right edge and the
+   buttons are compact, so nothing runs off the table on a laptop. */
+body:has(.kbNav) #bookingsTable td:last-child,body:has(.kbNav) #bookingsTable th:last-child{position:sticky;right:0;z-index:1;background:var(--k-card);box-shadow:-10px 0 12px -10px #20392d33}
+body:has(.kbNav) #bookingsTable th:last-child{background:var(--k-wash)}
+body:has(.kbNav) #bookingsTable tr:hover td:last-child{background:#f9f6ee}
+body:has(.kbNav) #bookingsTable td:last-child{white-space:nowrap!important}
+body:has(.kbNav) #bookingsTable td:last-child>*{margin:0 2px 0 0;vertical-align:middle}
+body:has(.kbNav) #bookingsTable td:last-child .btn{min-height:30px;padding:0 9px;font-size:12px}
+body:has(.kbNav) .kbMore{display:inline-block;position:relative}
+body:has(.kbNav) .kbMore summary{list-style:none;cursor:pointer}
+body:has(.kbNav) .kbMore summary::-webkit-details-marker{display:none}
+body:has(.kbNav) .kbMoreList{position:fixed;z-index:90;min-width:230px;display:flex;flex-direction:column;gap:2px;padding:6px;background:#fff;border:1px solid var(--k-line);border-radius:10px;box-shadow:0 14px 40px #0b2a1f2e}
+body:has(.kbNav) .kbMoreList>*{margin:0!important}
+body:has(.kbNav) .kbMoreList :is(.btn,form,button){display:flex!important;width:100%;justify-content:flex-start;border:0!important;background:none;min-height:36px!important;font-size:13px!important}
+body:has(.kbNav) .kbMoreList .btn:hover{background:var(--k-hi)}
+body:has(.kbNav) #bookingsTable td:nth-child(3),body:has(.kbNav) #bookingsTable td:nth-child(4){white-space:nowrap}
+
+/* Calendar tabs: one segmented control */
+body:has(.kbNav) .cal-view-tabs{display:inline-flex;gap:3px;padding:4px;background:var(--k-wash);border:0;border-radius:10px;box-shadow:none;margin-bottom:20px}
+body:has(.kbNav) .cvt-btn{min-height:36px;padding:0 18px;display:inline-flex;align-items:center;border-radius:7px;border:0;background:none;color:var(--k-sub);font:600 13px Desk,sans-serif;text-decoration:none}
+body:has(.kbNav) .cvt-btn:hover{background:#ece6d8;color:var(--k-ink)}
+body:has(.kbNav) .cvt-btn.active{background:#fff;color:var(--k-key);box-shadow:0 1px 4px #10182120}
+
+/* Day view */
+body:has(.kbNav) .day-nav{gap:8px;flex-wrap:wrap;margin-bottom:18px}
+body:has(.kbNav) .day-btn{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--k-border);border-radius:7px;background:#fff;color:var(--k-ink);font:600 13px Desk,sans-serif;text-decoration:none}
+body:has(.kbNav) .day-btn:hover{background:var(--k-hi)}
+body:has(.kbNav) .day-lbl{font:600 24px/1.2 Kanchi,Georgia,serif;letter-spacing:-.03em;color:var(--k-ink)}
+body:has(.kbNav) .day-stat{padding:18px}
+
+/* Week and Month timeline (kfs-b/week.php): Month scrolls sideways with the room names pinned. */
+.kbWeekScroll{overflow-x:auto;overscroll-behavior-x:contain;border:1px solid #e1e2d7;border-radius:8px;background:#fff}
+.kbWeekScroll .kbWeekGrid{border:0;border-radius:0;overflow:visible}
+.kbWeek .kbWeekRow{grid-template-columns:minmax(78px,1.35fr) repeat(var(--n,7),minmax(0,1fr))}
+.kbMonth .kbWeekGrid{min-width:calc(150px + var(--n)*46px)}
+.kbMonth .kbWeekRow{grid-template-columns:150px repeat(var(--n),minmax(0,1fr))}
+.kbMonth .kbWeekRoom,.kbMonth .kbWeekHead span:first-child{position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid #ecede4}
+.kbMonth .kbWeekHead span:first-child{background:#f7f6ef}
+.kbMonth .kbWeekHead i{display:none}
+.kbMonth .kbWeekBar{font-size:11px;padding:0 5px}
+.kbMonthClassic{font-size:12.5px;color:#516a58;text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+@media(max-width:720px){
+ .kbWeek .kbWeekRow{grid-template-columns:64px repeat(var(--n,7),minmax(0,1fr))}
+ .kbMonth .kbWeekGrid{min-width:calc(84px + var(--n)*40px)}
+ .kbMonth .kbWeekRow{grid-template-columns:84px repeat(var(--n),minmax(0,1fr))}
+ .kbMonth .kbWeekRoom{font-size:11px}
+ body:has(.kbNav) .cal-view-tabs{display:flex;width:100%}
+ body:has(.kbNav) .cvt-btn{flex:1;justify-content:center;padding:0 6px}
+}
+
+/* Phones: All bookings as cards (guest and status on top, then room and dates, money, actions). */
+@media(max-width:760px){
+ body:has(.kbNav) .kbInner .topbar{padding:16px 4vw 12px}
+ body:has(.kbNav) .topbar-title{font-size:24px}
+ body:has(.kbNav) .kbInner .content{padding:16px 4vw 100px}
+ body:has(.kbNav) .panel-hd,body:has(.kbNav) .panel-bd{padding-inline:14px}
+ body:has(.kbNav) #bookingsTable thead{display:none}
+ body:has(.kbNav) #bookingsTable,body:has(.kbNav) #bookingsTable tbody{display:block}
+ body:has(.kbNav) #bookingsTable tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px;border-bottom:1px solid var(--k-line)}
+ body:has(.kbNav) #bookingsTable td{display:block;padding:0;border:0;background:none!important;text-align:left!important}
+ body:has(.kbNav) #bookingsTable td:nth-child(6){grid-column:1;grid-row:1;font-size:15px}
+ body:has(.kbNav) #bookingsTable td:nth-child(14){grid-column:2;grid-row:1;justify-self:end}
+ body:has(.kbNav) #bookingsTable td:nth-child(2){grid-column:1/-1;grid-row:2;color:var(--k-key)}
+ body:has(.kbNav) #bookingsTable td:nth-child(3){grid-column:1;grid-row:3;font-size:12.5px;color:var(--k-sub)}
+ body:has(.kbNav) #bookingsTable td:nth-child(3)::after{content:" → "}
+ body:has(.kbNav) #bookingsTable td:nth-child(4){grid-column:1;grid-row:3;margin-left:96px;font-size:12.5px;color:var(--k-sub)}
+ body:has(.kbNav) #bookingsTable td:nth-child(1){grid-column:2;grid-row:3;justify-self:end;font-size:12px}
+ body:has(.kbNav) #bookingsTable td:nth-child(9){grid-column:1;grid-row:4}
+ body:has(.kbNav) #bookingsTable td:nth-child(12){grid-column:2;grid-row:4;justify-self:end}
+ body:has(.kbNav) #bookingsTable td:nth-child(10)::before{content:"Total ";color:var(--k-sub);font-size:12px}
+ body:has(.kbNav) #bookingsTable td:nth-child(10){grid-column:1;grid-row:5;font-size:13px}
+ body:has(.kbNav) #bookingsTable td:is(:nth-child(5),:nth-child(7),:nth-child(8),:nth-child(11),:nth-child(13)){display:none}
+ body:has(.kbNav) #bookingsTable td:last-child{grid-column:1/-1;grid-row:6;position:static;box-shadow:none;max-width:none;min-width:0;margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+ body:has(.kbNav) #bookingsTable td:last-child>*{margin:0}
+ body:has(.kbNav) #bookingsTable td:last-child .btn{min-height:36px}
+ body:has(.kbNav) .search-bar{flex-wrap:wrap}
+}
+
+/* Stand-alone staff pages (Front Desk, Accounts, Expenses, Bills, Payments, ID documents, WhatsApp logs,
+   Staff, Change history, Backups, Channel view): same menu, same paper, same cards. */
+body:has(.kbNavStandalone){margin:0;font:500 14px/1.5 Desk,system-ui,sans-serif}
+.kbNav .kbNavTools{padding:11px 14px;border-radius:7px;border:1px solid #ffffff48;color:#fffdf5;text-decoration:none}
+.kbNav .kbNavTools span{margin-left:8px}
+.kbNav .kbNavTools:hover{background:#315944}
+body:has(.kbNavStandalone) :is(.wrap,.container,main.wrap){max-width:1240px;margin:0 auto;padding:26px 3.6vw 90px;box-sizing:border-box}
+body:has(.kbNavStandalone) :is(.top,.topnav){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:22px;background:none;border:0;padding:0}
+body:has(.kbNavStandalone) :is(.top,.topnav) h1{font:600 34px/1.15 Kanchi,Georgia,serif;letter-spacing:-.04em;color:var(--k-ink);margin:0 auto 0 0}
+body:has(.kbNavStandalone) .topbar{background:var(--k-paper);color:var(--k-ink);border-bottom:1px solid var(--k-line);padding:18px 3.6vw}
+body:has(.kbNavStandalone) .topbar h1{font:600 28px/1.15 Kanchi,Georgia,serif;color:var(--k-ink)}
+body:has(.kbNavStandalone) .topbar a{color:var(--k-key)}
+body:has(.kbNavStandalone) .card{background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;box-shadow:none;padding:20px 22px;margin-bottom:18px}
+body:has(.kbNavStandalone) .card h2{font:600 20px/1.25 Kanchi,Georgia,serif;letter-spacing:-.03em;color:var(--k-ink);text-transform:none}
+body:has(.kbNavStandalone) .card h2 small{font:600 12px Desk,sans-serif;color:var(--k-sub);letter-spacing:0}
+body:has(.kbNavStandalone) a:not(.btn):not(.kbNav a){color:var(--k-key)}
+body:has(.kbNavStandalone) .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:7px;border:1px solid var(--k-border);background:#fff;color:var(--k-ink);font:600 13px Desk,sans-serif;text-decoration:none;cursor:pointer;box-shadow:none}
+body:has(.kbNavStandalone) .btn:hover{background:var(--k-hi)}
+body:has(.kbNavStandalone) .btn-sm{min-height:32px;padding:0 10px;font-size:12.5px}
+body:has(.kbNavStandalone) :is(.btn-primary,.tab.on){background:var(--k-key);border-color:var(--k-key);color:#fff}
+body:has(.kbNavStandalone) .btn-amber{background:var(--k-amber);border-color:#e3a533;color:var(--k-on)}
+body:has(.kbNavStandalone) :is(.btn-warn,.btn-danger){background:#fff;color:var(--k-warn);border-color:#e2c3b0}
+body:has(.kbNavStandalone) .btn-ghost{background:transparent}
+body:has(.kbNavStandalone) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){min-height:40px;padding:0 11px;border:1px solid var(--k-border);border-radius:7px;background:#fff;color:var(--k-ink);font:500 14px Desk,sans-serif;box-sizing:border-box}
+body:has(.kbNavStandalone) textarea{padding:9px 11px}
+body:has(.kbNavStandalone) label{color:var(--k-sub);font-size:12px;font-weight:600}
+body:has(.kbNavStandalone) table{border-collapse:collapse;width:100%;font-size:13px}
+body:has(.kbNavStandalone) th{background:var(--k-wash);color:var(--k-sub);font:700 11px Desk,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:10px 12px;border-bottom:1px solid var(--k-line)}
+body:has(.kbNavStandalone) td{padding:11px 12px;border-bottom:1px solid var(--k-line)}
+body:has(.kbNavStandalone) :is(.stat,.sum>div){background:var(--k-card);border:1px solid var(--k-line);border-radius:12px;box-shadow:none}
+body:has(.kbNavStandalone) :is(.stat b,.sum div b){font-family:Kanchi,Georgia,serif;color:var(--k-key)}
+body:has(.kbNavStandalone) :is(.flash,.ok){background:var(--k-hi);color:var(--k-key);border:0;border-radius:9px}
+body:has(.kbNavStandalone) .err{background:#fbe9eb;color:var(--k-error);border:0;border-radius:9px}
+body:has(.kbNavStandalone) .tabs{gap:4px;background:var(--k-wash);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap}
+body:has(.kbNavStandalone) .tab{border:0;border-radius:7px;padding:8px 14px;color:var(--k-sub);background:none;text-decoration:none;font-weight:600}
+body:has(.kbNavStandalone) .tab.on{color:#fff}
+@media(max-width:760px){
+ body:has(.kbNavStandalone) :is(.wrap,.container){padding:18px 4vw 90px}
+ body:has(.kbNavStandalone) :is(.top,.topnav) h1{font-size:26px;flex-basis:100%}
+ body:has(.kbNavStandalone) .card{padding:16px 14px;overflow-x:auto}
+}
+/* Phones: the standalone menu scrolls sideways instead of wrapping. */
+@media(max-width:900px){
+ .kbNavStandalone nav{display:flex!important;margin-right:0}
+ .kbNavStandalone{gap:12px;padding:0 4vw;overflow-x:auto;justify-content:flex-start}
+ .kbNavStandalone .kbLogo{font-size:18px;white-space:nowrap}
+ .kbNavStandalone nav a{white-space:nowrap;padding:10px}
+ .kbNavStandalone .kbNavTools{white-space:nowrap}
+}
+body:has(.kbNav) #bookingsTable td:last-child:has(.kbMore[open]){z-index:30}

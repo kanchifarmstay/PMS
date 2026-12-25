@@ -1,6 +1,10 @@
 Options -Indexes
 
 RewriteEngine On
+# Before the first media upload, serve an empty catalog. Never deploy over the live manifest.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^media/manifest\.json$ empty-media.json [L]
+RewriteRule ^media/\. - [F,L,NC]
 
 # Never serve application secrets, databases, logs, tests, or maintenance state.
 RewriteRule (^|/)\.env(?:\.|$) - [F,L,NC]

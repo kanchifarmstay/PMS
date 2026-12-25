@@ -92,7 +92,7 @@ function sendMetaWABookingConfirmation(array $b): bool {
     $msg .= "━━━━━━━━━━━━━━━\n";
     $msg .= "📍 Room: {$b['room_name']}\n";
     $msg .= "📅 Check-in: " . date('D, d M Y', strtotime($b['check_in'])) . " (11 AM)\n";
-    $msg .= "🚪 Check-out: " . date('D, d M Y', strtotime($b['check_out'])) . " (10 PM)\n";
+    $msg .= "🚪 Check-out: " . date('D, d M Y', strtotime($b['check_out'])) . " (10 AM)\n";
     $msg .= "🌙 Duration: {$nights} night" . ($nights !== 1 ? 's' : '') . "\n";
     if (!empty($b['amount']) && $b['amount'] > 0) {
         $msg .= "💰 Total: ₹" . number_format($b['amount']) . "\n";

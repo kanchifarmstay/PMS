@@ -75,8 +75,12 @@ $failedToday = (int)getDB()->query("SELECT COUNT(*) FROM audit_log WHERE action 
   .detail { color: #4b5563; font-size: 12.5px; max-width: 460px; word-break: break-word; }
   .muted { color: #6b7280; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>🕵️ Change history</h1>

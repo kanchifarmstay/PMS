@@ -383,7 +383,8 @@ if (!empty($_SESSION['admin_logged_in'])) {
 // ── Data ──────────────────────────────────────────────────────
 $section = $_GET['section'] ?? 'dashboard';
 $sectionPermission = ['pricing' => 'settings', 'channels' => 'settings', 'export' => 'settings', 'analytics' => 'settings',
-    'demand' => 'settings', 'wa_inbox' => 'whatsapp', 'blocked' => 'bookings.edit'];
+    'demand' => 'settings', 'wa_inbox' => 'whatsapp', 'blocked' => 'bookings.edit',
+    'reports' => 'bookings.view', 'media' => 'settings', 'online-payments' => 'payments.add'];
 if (!empty($_SESSION['admin_logged_in']) && !userCan($sectionPermission[$section] ?? 'bookings.view')) {
     header('Location: admin.php?section=dashboard&flash=' . urlencode('Your role cannot open that section.')); exit;
 }
@@ -407,14 +408,14 @@ if (!empty($_SESSION['admin_logged_in'])) {
     $waConvs      = getWAConversations();
 
     $confirmedBookings = array_values(array_filter($allBookings, fn($b) => $b['status'] === 'confirmed'));
-    $confirmed = expandCalendarEntriesToRelatedInventory(array_merge($confirmedBookings, getExternalBlockCalendarEntries()));
+    $confirmed = expandCalendarEntriesToRelatedInventory(array_merge($confirmedBookings, getExternalBlockCalendarEntries(), activeInventoryHoldEntries()));
     // $confirmed answers "is this room available", NOT "who booked". It also
     // carries derived inventory copies (a White Villa - Full 1st Floor booking
     // also blocks Room 1 and Room 2) and synthetic group-threshold rows.
     // Anything that lists guests, counts arrivals or sums money must use
     // $realBookings: one full-floor booking is three rows in $confirmed, and
     // summing their amounts charged the guest's 2,500 three times over.
-    $realBookings = array_values(array_filter($confirmed, fn($b) => empty($b['is_derived_inventory'])));
+    $realBookings = array_values(array_filter($confirmed, fn($b) => empty($b['is_derived_inventory']) && empty($b['is_inventory_hold'])));
     $upcoming   = array_filter($confirmedBookings, fn($b) => $b['check_out'] >= date('Y-m-d'));
     $thisMonth  = array_filter($confirmedBookings, fn($b) => substr($b['check_in'],0,7) === date('Y-m'));
 
@@ -1401,6 +1402,13 @@ table.tbl { width:100%; border-collapse:collapse; font-size:.85rem; }
   .year-grid { grid-template-columns: 1fr; }
 }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css">
+<script defer src="kfs-b/desk.js"></script>
+<?php endif ?>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
 
@@ -1428,7 +1436,7 @@ table.tbl { width:100%; border-collapse:collapse; font-size:.85rem; }
 
 <?php else: ?>
 <!-- ═══ APP ═══ -->
-<div class="layout">
+<div class="layout <?= ($section === 'dashboard' || ($section === 'bookings' && !array_intersect(['bview','conv','n','p','ci','co'], array_keys($_GET)))) || (in_array($section, ['calendar','day','week','overview']) && in_array($calView, ['week','month','byday'], true)) ? 'kbHome' : 'kbInner' ?>">
 
 <!-- Sidebar -->
 <aside class="sidebar">
@@ -1487,12 +1495,13 @@ table.tbl { width:100%; border-collapse:collapse; font-size:.85rem; }
   </div>
 </aside>
 
+<?php require __DIR__.'/kfs-b/navigation.php'; ?>
 <!-- Main -->
 <div class="main">
   <div class="topbar">
     <div class="topbar-title"><?php
       $calView = $_GET['view'] ?? 'day';
-      echo match($section) {
+      echo preg_replace('/^[^\p{L}\p{N}]+/u', '', match($section) {
         'dashboard' => '📊 Dashboard',
         'day'       => '📅 Calendar — Day View · ' . date('D, d M Y', strtotime($dayDate)),
         'week'      => '📅 Calendar — Week View',
@@ -1511,8 +1520,11 @@ table.tbl { width:100%; border-collapse:collapse; font-size:.85rem; }
         'analytics' => '📈 Analytics & Forecasting',
         'channels'  => '🔗 Channel Sync',
         'export'    => '📤 iCal Export',
+        'reports'   => '📊 Excel import & export',
+        'media'     => '🖼️ Photos & videos',
+        'online-payments' => '💳 Online payments',
         default     => 'Dashboard',
-      };
+      });
     ?></div>
     <div class="topbar-right">
       <a href="channel-dashboard.php" style="padding:6px 12px;background:#7c3aed;color:#fff;border-radius:7px;font-size:.78rem;font-weight:700;text-decoration:none;margin-right:6px">📅 Channel View</a>
@@ -1528,253 +1540,8 @@ table.tbl { width:100%; border-collapse:collapse; font-size:.85rem; }
      DASHBOARD
 ════════════════════════════════════════════════ -->
 <?php if ($section === 'dashboard'): ?>
-
-<?php
-// Deduplicate arrivals + departures → one record per booking, sorted by check-in
-$activityIds = [];
-$activity    = [];
-foreach (array_merge($arrivals, $departures) as $b) {
-    if (!in_array($b['id'], $activityIds)) {
-        $activityIds[] = $b['id'];
-        $activity[]    = $b;
-    }
-}
-usort($activity, fn($a, $b) => strcmp($a['check_in'], $b['check_in']));
-
-// Revenue for the week (check-ins only, avoids double-counting)
-$weekRev = array_sum(array_column(
-    array_filter($arrivals, fn($b) => ($b['amount'] ?? 0) > 0),
-    'amount'
-));
-?>
-
-<div class="stats-row">
-  <div class="stat-card">
-    <div class="stat-icon">📋</div>
-    <a class="stat-link" href="admin.php?section=bookings" title="View all upcoming bookings">
-      <div class="stat-val"><?= count(array_filter($confirmedBookings, fn($b) => $b['check_out'] >= date('Y-m-d') && $b['source'] !== 'blocked')) ?><span class="stat-arrow">→</span></div>
-    </a>
-    <div class="stat-lbl">Active / Upcoming Bookings</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon">✈️</div>
-    <a class="stat-link" href="admin.php?section=calendar&view=day&date=<?= date('Y-m-d') ?>" title="View today's day view">
-      <div class="stat-val"><?= count($arrivals) ?><span class="stat-arrow">→</span></div>
-    </a>
-    <div class="stat-lbl">Check-ins Next 7 Days</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon">💰</div>
-    <a class="stat-link" href="admin.php?section=analytics" title="View revenue analytics">
-      <div class="stat-val"><?= fmt($totalRev) ?><span class="stat-arrow">→</span></div>
-    </a>
-    <div class="stat-lbl">Direct Revenue This Month</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-icon">📈</div>
-    <a class="stat-link" href="admin.php?section=calendar&view=month" title="View occupancy details">
-      <div class="stat-val"><?= $occupancy ?>%<span class="stat-arrow">→</span></div>
-    </a>
-    <div class="stat-lbl">Avg Occupancy (30 days)</div>
-    <?php if ($pendingCount > 0): ?>
-    <div class="stat-sub" style="color:#e65100;font-weight:600">⚡ <?= $pendingCount ?> pricing suggestion<?= $pendingCount>1?'s':'' ?> pending</div>
-    <?php endif; ?>
-  </div>
-</div>
-
-<!-- Arrivals & Departures — single record per booking -->
-<div class="panel" style="margin-bottom:1rem">
-  <div class="panel-hd">
-    <div>
-      <h3>📅 Arrivals &amp; Departures — Next 7 Days</h3>
-      <div class="sub">✈️ <?= count($arrivals) ?> check-in<?= count($arrivals)!=1?'s':'' ?> &nbsp;·&nbsp; 🚪 <?= count($departures) ?> check-out<?= count($departures)!=1?'s':'' ?></div>
-    </div>
-    <?php if ($weekRev > 0): ?>
-    <div style="text-align:right;font-size:.82rem;line-height:1.4">
-      <div style="font-weight:700;color:var(--primary-dark);font-size:.95rem"><?= fmt($weekRev) ?></div>
-      <div style="color:var(--text-muted)">revenue this week</div>
-    </div>
-    <?php endif; ?>
-  </div>
-  <?php if (empty($activity)): ?>
-  <div class="panel-bd"><p style="color:var(--text-muted);font-size:.85rem">No arrivals or departures in the next 7 days.</p></div>
-  <?php else: ?>
-  <div class="tbl-wrap">
-    <table class="tbl" style="table-layout:auto">
-      <thead>
-        <tr><th>Guest</th><th>Property</th><th>Check-in</th><th>Check-out</th><th>Nts</th><th>Source</th><th>Status</th></tr>
-      </thead>
-      <tbody>
-        <?php foreach ($activity as $b):
-          $today    = date('Y-m-d');
-          $isArriv  = $b['check_in']  >= $today && $b['check_in']  <= date('Y-m-d', strtotime('+7 days'));
-          $isDepart = $b['check_out'] >= $today && $b['check_out'] <= date('Y-m-d', strtotime('+7 days'));
-          $bJson    = bookingJson($b);
-        ?>
-        <tr class="clickable-row" onclick="showBookingModal(<?= $bJson ?>)" title="Click for full details">
-          <td>
-            <div style="font-weight:600"><?= htmlspecialchars($b['guest_name']) ?></div>
-            <?php if (!empty($b['guest_phone'])): ?><div class="muted" style="font-size:.74rem"><?= htmlspecialchars($b['guest_phone']) ?></div><?php endif; ?>
-          </td>
-          <td style="font-size:.82rem"><?= htmlspecialchars($b['room_name']) ?></td>
-          <td style="white-space:nowrap"><?= date('D d M', strtotime($b['check_in'])) ?></td>
-          <td style="white-space:nowrap"><?= date('D d M', strtotime($b['check_out'])) ?></td>
-          <td class="muted"><?= nights($b['check_in'], $b['check_out']) ?></td>
-          <td><?= badge($b['source']) ?></td>
-          <td style="white-space:nowrap">
-            <?php if ($isArriv && $isDepart): ?>
-              <span style="background:#fff3e0;color:#e65100;padding:.2rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700">✈️ In · 🚪 Out</span>
-            <?php elseif ($isArriv): ?>
-              <span style="background:#e8f5e9;color:#2e7d32;padding:.2rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700">✈️ Check-in</span>
-            <?php else: ?>
-              <span style="background:#fce4ec;color:#880e4f;padding:.2rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700">🚪 Check-out</span>
-            <?php endif; ?>
-          </td>
-        </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <?php endif; ?>
-</div>
-
-<!-- Pricing alert -->
-<?php if ($pendingCount > 0): ?>
-<div class="panel" style="border-color:var(--gold);margin-bottom:1rem">
-  <div class="panel-hd" style="background:#fffbeb"><h3>💡 <?= $pendingCount ?> Pricing Suggestions Pending</h3></div>
-  <div class="panel-bd" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
-    <p style="font-size:.85rem;color:var(--text-muted);margin:0;flex:1">Review AI-generated pricing recommendations based on Muhurathams, festivals &amp; holidays.</p>
-<?php if (userCan('settings')): ?><a href="admin.php?section=pricing" class="btn btn-gold">Review Suggestions →</a><?php endif; ?>
-  </div>
-</div>
-<?php endif; ?>
-
-<!-- ── Property Status Board ──────────────────────────────── -->
-<?php
-$today    = date('Y-m-d');
-$propStatus = [];
-foreach ($rooms as $rid => $rname) {
-    // Find the active booking for this room today (or the next upcoming one)
-    $activeBooking = null;
-    $nextBooking   = null;
-    foreach ($confirmed as $b) {
-        if ($b['room_id'] !== $rid) continue;
-        // Currently occupied: check_in <= today < check_out
-        if ($b['check_in'] <= $today && $b['check_out'] > $today) {
-            if (!$activeBooking || $b['check_in'] > $activeBooking['check_in'])
-                $activeBooking = $b;
-        }
-        // Next upcoming booking after today
-        if ($b['check_in'] > $today) {
-            if (!$nextBooking || $b['check_in'] < $nextBooking['check_in'])
-                $nextBooking = $b;
-        }
-    }
-    $propStatus[$rid] = ['active' => $activeBooking, 'next' => $nextBooking, 'name' => $rname];
-}
-
-// Count by status for the summary line
-$totalFree    = count(array_filter($propStatus, fn($p) => !$p['active']));
-$totalOccupied = count($propStatus) - $totalFree;
-?>
-<div class="panel" style="margin-bottom:1rem">
-  <div class="panel-hd">
-    <div>
-      <h3>🏠 Property Status — Today</h3>
-      <div class="sub"><?= date('l, d M Y') ?> &nbsp;·&nbsp; <?= $totalOccupied ?> occupied &nbsp;·&nbsp; <?= $totalFree ?> available</div>
-    </div>
-    <a href="admin.php?section=calendar&view=month" class="btn btn-grey btn-sm">📅 Full Calendar →</a>
-  </div>
-  <div class="panel-bd" style="padding:.75rem">
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.65rem">
-      <?php foreach ($propStatus as $rid => $ps):
-        $active = $ps['active'];
-        $next   = $ps['next'];
-
-        if ($active) {
-            $src       = $active['source'];
-            $bgColor   = sourceColor($src);
-            $isDirectSrc = in_array($src, ['direct','phone','whatsapp','walk_in','manual','razorpay']);
-            $statusLabel = $isDirectSrc ? '🔒 Direct Booking' : '🔒 ' . sourceName($src);
-            $statusBg  = $bgColor;
-            $textColor = '#fff';
-            $checkoutStr = date('d M', strtotime($active['check_out']));
-            $nightsLeft  = (int)ceil((strtotime($active['check_out']) - strtotime($today)) / 86400);
-        } else {
-            $statusLabel = '✅ Available';
-            $statusBg    = '#e8f5e9';
-            $textColor   = '#2e7d32';
-            $bgColor     = '#fff';
-        }
-      ?>
-      <div onclick="window.location.href='admin.php?section=calendar&view=month'" style="border:2px solid <?= $active ? $bgColor : '#d1fae5' ?>;border-radius:10px;overflow:hidden;cursor:pointer;transition:box-shadow .15s" onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,.12)'" onmouseout="this.style.boxShadow='none'">
-        <!-- Room name header -->
-        <div style="background:<?= $active ? $bgColor : '#f0fdf4' ?>;padding:.45rem .75rem;font-weight:700;font-size:.78rem;color:<?= $active ? $textColor : '#166534' ?>;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-          <?= htmlspecialchars($ps['name']) ?>
-        </div>
-        <!-- Status body -->
-        <div style="padding:.6rem .75rem;background:#fff">
-          <div style="display:inline-block;background:<?= $statusBg ?>;color:<?= $textColor ?>;padding:.2rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700;margin-bottom:.4rem">
-            <?= $statusLabel ?>
-          </div>
-          <?php if ($active): ?>
-            <div style="font-size:.82rem;font-weight:600;color:#1a202c;margin-bottom:.15rem"><?= htmlspecialchars($active['guest_name']) ?></div>
-            <div style="font-size:.75rem;color:#718096">
-              <?= date('d M', strtotime($active['check_in'])) ?> → <?= $checkoutStr ?>
-              &nbsp;·&nbsp; <?= $nightsLeft ?> night<?= $nightsLeft != 1 ? 's' : '' ?> left
-            </div>
-            <?php if ($next): ?>
-            <div style="margin-top:.35rem;padding-top:.35rem;border-top:1px dashed #e2e8f0;font-size:.72rem;color:#a0aec0">
-              Next: <?= htmlspecialchars($next['guest_name']) ?> · <?= date('d M', strtotime($next['check_in'])) ?>
-            </div>
-            <?php endif; ?>
-          <?php else: ?>
-            <?php if ($next): ?>
-            <div style="font-size:.75rem;color:#718096">
-              Free until <strong><?= date('d M', strtotime($next['check_in'])) ?></strong>
-            </div>
-            <div style="font-size:.72rem;color:#a0aec0;margin-top:.2rem">
-              Next: <?= htmlspecialchars($next['guest_name']) ?> (<?= sourceName($next['source']) ?>)
-            </div>
-            <?php else: ?>
-            <div style="font-size:.75rem;color:#48bb78">No upcoming bookings</div>
-            <?php endif; ?>
-          <?php endif; ?>
-        </div>
-      </div>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</div>
-
-<!-- Recent Bookings -->
-<div class="panel">
-  <div class="panel-hd"><h3>📋 Recent Bookings</h3><span class="sub">Click any row for full details</span></div>
-  <div class="tbl-wrap">
-    <table class="tbl">
-      <thead><tr><th>Property</th><th>Guest</th><th>Check-in</th><th>Check-out</th><th>Nts</th><th>Source</th><th>Revenue</th></tr></thead>
-      <tbody>
-        <?php foreach (array_slice(array_values(array_filter($allBookings, fn($b) => $b['source'] !== 'blocked')), 0, 10) as $b):
-          $bJson = bookingJson($b);
-        ?>
-        <tr class="clickable-row" onclick="showBookingModal(<?= $bJson ?>)" title="Click for full details">
-          <td style="font-weight:600"><?= htmlspecialchars($b['room_name']) ?></td>
-          <td><?= htmlspecialchars($b['guest_name']) ?></td>
-          <td class="muted" style="white-space:nowrap"><?= date('d M Y', strtotime($b['check_in'])) ?></td>
-          <td class="muted" style="white-space:nowrap"><?= date('d M Y', strtotime($b['check_out'])) ?></td>
-          <td class="muted"><?= nights($b['check_in'], $b['check_out']) ?></td>
-          <td><?= badge($b['source']) ?></td>
-          <td><?= $b['amount'] > 0 ? fmt((float)$b['amount']) : '<span class="muted">—</span>' ?></td>
-        </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════════════════
-     UNIFIED CALENDAR (Day / Week / Month / Year)
-════════════════════════════════════════════════ -->
+<?php require __DIR__.'/kfs-b/today.php'; ?>
+<?php elseif (in_array($section, ['calendar','day','week','overview']) && in_array($calView, ['week','month','byday'], true)): require __DIR__.'/kfs-b/calendar.php'; ?>
 <?php elseif (in_array($section, ['calendar','day','week','overview'])):
   // ── shared date params ──────────────────────
   $calBase  = 'admin.php?section=calendar';
@@ -1806,10 +1573,10 @@ $totalOccupied = count($propStatus) - $totalFree;
 
 <!-- ── View tab bar ───────────────────────────────────────── -->
 <div class="cal-view-tabs">
-  <a class="cvt-btn <?= $calView==='day'   ? 'active' : '' ?>" href="<?= $calBase ?>&view=day&date=<?= $dayDate ?>">📅 Day</a>
-  <a class="cvt-btn <?= $calView==='week'  ? 'active' : '' ?>" href="<?= $calBase ?>&view=week&ws=<?= $weekStartStr ?>">📆 Week</a>
-  <a class="cvt-btn <?= $calView==='month' ? 'active' : '' ?>" href="<?= $calBase ?>&view=month&cm=<?= $calMonth ?>&cy=<?= $calYear ?>">🗓️ Month</a>
-  <a class="cvt-btn <?= $calView==='year'  ? 'active' : '' ?>" href="<?= $calBase ?>&view=year&cy=<?= $calYearView ?>">📊 Year</a>
+  <a class="cvt-btn <?= $calView==='day'   ? 'active' : '' ?>" href="<?= $calBase ?>&view=day&date=<?= $dayDate ?>">Day</a>
+  <a class="cvt-btn <?= $calView==='week'  ? 'active' : '' ?>" href="<?= $calBase ?>&view=week&ws=<?= $weekStartStr ?>">Week</a>
+  <a class="cvt-btn <?= $calView==='month' ? 'active' : '' ?>" href="<?= $calBase ?>&view=month&cm=<?= $calMonth ?>&cy=<?= $calYear ?>">Month</a>
+  <a class="cvt-btn <?= $calView==='year'  ? 'active' : '' ?>" href="<?= $calBase ?>&view=year&cy=<?= $calYearView ?>">Year</a>
 </div>
 
 <?php if ($calView === 'day'): ?>
@@ -2051,7 +1818,8 @@ $totalOccupied = count($propStatus) - $totalFree;
   </div>
 </div>
 
-<?php elseif ($calView === 'week'): ?>
+<?php elseif ($calView === 'week'): require __DIR__.'/kfs-b/week.php'; ?>
+<?php elseif ($calView === 'legacy-week'): ?>
 
 <!-- Week navigation -->
 <div class="day-nav" style="margin-bottom:1rem">
@@ -2150,7 +1918,8 @@ $totalOccupied = count($propStatus) - $totalFree;
   </div>
 </div>
 
-<?php elseif ($calView === 'month'): ?>
+<?php elseif ($calView === 'month'): require __DIR__.'/kfs-b/week.php'; ?>
+<?php elseif ($calView === 'legacy-month'): ?>
 
 <?php
   // Month view data
@@ -3098,6 +2867,7 @@ $allDemand = getDemandEvents(date('Y-m-d'), date('Y-m-d', strtotime('+365 days')
 <!-- ══════════════════════════════════════════════
      BOOKINGS
 ════════════════════════════════════════════════ -->
+<?php elseif ($section === 'bookings' && !array_intersect(['bview','conv','n','p','ci','co'], array_keys($_GET))): require __DIR__.'/kfs-b/reservations.php'; ?>
 <?php elseif ($section === 'bookings'): ?>
 
 <div class="panel" id="addBookingPanel">
@@ -3424,6 +3194,8 @@ $allDemand = getDemandEvents(date('Y-m-d'), date('Y-m-d', strtotime('+365 days')
      PRICING & SUGGESTIONS
 ════════════════════════════════════════════════ -->
 <?php elseif ($section === 'pricing'): ?>
+<?php $kpPage = 'pricing'; require __DIR__.'/kfs-b/pages.php'; ?>
+<details class="kpLegacy"><summary>Pricing suggestions, discount rules and booking-site rates</summary>
 
 <?php
 // OTA commission rates
@@ -3821,7 +3593,10 @@ if (!empty($approvedSuggestions)):
 <!-- ══════════════════════════════════════════════
      ANALYTICS
 ════════════════════════════════════════════════ -->
+</details>
 <?php elseif ($section === 'analytics'): ?>
+<?php $kpPage = 'analytics'; require __DIR__.'/kfs-b/pages.php'; ?>
+<h2 class="kpMore">Forecast and commission</h2>
 
 <!-- Revenue stats -->
 <?php
@@ -3985,13 +3760,11 @@ $totalBkgs  = array_sum(array_column($revenueMonthly,'count'));
      CHANNELS
 ════════════════════════════════════════════════ -->
 <?php elseif ($section === 'channels'): ?>
-
-<div class="panel">
-  <div class="panel-bd" style="display:flex;align-items:center;gap:1rem;justify-content:space-between;flex-wrap:wrap">
-    <div><strong>Package C shared inventory</strong><br>Reserve the shared rooms before accepting an Airbnb request.</div>
-    <a class="btn btn-gold" href="package-c.php">Review Package C →</a>
-  </div>
-</div>
+<div class="panel"><div class="panel-bd">
+<strong>Package C shared inventory</strong> · Reserve shared rooms before accepting a request.
+<a class="btn btn-gold" href="package-c.php">Review Package C →</a>
+</div></div>
+<?php require __DIR__.'/kfs-b/channels.php'; ?>
 
 <?php
 // Build connection matrix: room → platform → calendar_id
@@ -4407,6 +4180,10 @@ if ($lastSyncResults):
 <!-- ══════════════════════════════════════════════
      iCAL EXPORT
 ════════════════════════════════════════════════ -->
+<?php if (!empty($kbChannelsOpen)) echo '</details>'; ?>
+<?php elseif ($section === 'reports'): $kpPage = 'reports'; require __DIR__.'/kfs-b/pages.php'; ?>
+<?php elseif ($section === 'media'): $kpPage = 'media'; require __DIR__.'/kfs-b/pages.php'; ?>
+<?php elseif ($section === 'online-payments'): require __DIR__.'/kfs-b/payments.php'; ?>
 <?php elseif ($section === 'export'): ?>
 
 <div class="panel">
@@ -4453,8 +4230,8 @@ if ($lastSyncResults):
     ['📅 Request Dates',    "Could you please share your preferred check-in and check-out dates, and the number of guests?"],
     ['✅ Availability',     "Great news! The room is available for your selected dates. Would you like to confirm the booking?"],
     ['💰 Payment Details',  "To confirm your booking, please transfer the advance:\n\nBank: " . BANK_NAME . "\nA/C No: " . (BANK_ACCOUNT_NO ?: 'xxxxxxx') . "\nIFSC: " . (BANK_IFSC ?: 'xxxxxxx') . (UPI_ID ? "\nUPI: " . UPI_ID : '') . "\n\nKindly share the payment screenshot once done."],
-    ['🗺️ Arrival Info',    "We look forward to your arrival! 🏡\nCheck-in time: 11:00 AM\nAddress: Madikeri, Coorg, Karnataka\nGoogle Maps: https://maps.google.com/?q=Coorg+Karnataka\n\nFeel free to call us if you need any assistance."],
-    ['👋 Checkout Reminder',"Just a reminder that checkout is at 10:00 PM today.\nWe hope you had a wonderful stay! Please let us know if you need anything before you leave."],
+    ['🗺️ Arrival Info',    "We look forward to your arrival! 🏡\nCheck-in time: 11:00 AM\nAddress: 704, Sastha Nagar, Kovil Street, Chithathur, Kanchipuram, Tamil Nadu 604410\nGoogle Maps: https://maps.app.goo.gl/cV2gsfgTa6bsDpaW9\n\nFeel free to call us if you need any assistance."],
+    ['👋 Checkout Reminder',"Just a reminder that checkout is at 10:00 AM today.\nWe hope you had a wonderful stay! Please let us know if you need anything before you leave."],
   ];
 ?>
 
@@ -4721,7 +4498,9 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ── Booking detail modal ─────────────────────────────────────
+function kfsEscapeAll(o){const r={};for(const k in o){const v=o[k];r[k]=typeof v==='string'?String(v).replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';'):v;}return r;}
 function showBookingModal(b) {
+  const kfsRaw = b; b = kfsEscapeAll(b);
   if (!b) return;
   const fmt = n => n > 0 ? '₹' + Number(n).toLocaleString('en-IN') : '—';
   const balance = Math.max(0, (b.amount||0) - (b.amount_paid||0));
@@ -4759,9 +4538,9 @@ function showBookingModal(b) {
     return;
   }
 
-  window._activeBookingData = b;
+  window._activeBookingData = kfsRaw;
 
-  document.getElementById('bkMTitle').textContent = b.guest_name || ('Booking ' + (b.booking_no || ('#' + b.id)));
+  document.getElementById('bkMTitle').textContent = kfsRaw.guest_name || ('Booking ' + (b.booking_no || ('#' + b.id)));
   document.getElementById('bkMSub').innerHTML =
     '<span style="background:' + srcColor + ';color:#fff;padding:.15rem .45rem;border-radius:4px;font-size:.72rem;font-weight:700">' + srcName + '</span>' +
     '&nbsp; ' + (b.room_name || '') + ' &nbsp;<span style="color:var(--text-muted);font-weight:600">' + (b.booking_no || ('#' + b.id)) + '</span>';
@@ -4836,7 +4615,7 @@ function showBookingModal(b) {
       ${!b.is_external_block && Number(b.id) > 0 ? `
       <div style="display:flex;gap:.5rem;flex-wrap:wrap">
         ${b.status === 'confirmed' ? `
-        <form method="POST" action="admin.php?section=${currentSection}" style="display:inline" onsubmit="return confirm('Cancel booking #${b.id}?')">
+        <form method="POST" action="admin.php?section=${currentSection}" style="display:inline" onsubmit="return confirm('Cancel booking #${b.id}? Direct guests get half of what they paid back if this is 48 hours or more before check-in, nothing after. Online payments lists the refund due.')">
           <input type="hidden" name="csrf_token" value="${csrfToken}">
           <input type="hidden" name="action" value="cancel_booking">
           <input type="hidden" name="id" value="${b.id}">

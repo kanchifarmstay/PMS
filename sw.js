@@ -4,7 +4,7 @@
  */
 
 const CACHE_PREFIX = 'kfs-public-';
-const CACHE = CACHE_PREFIX + 'v10'; // v10: added Group Packages A, B, C
+const CACHE = CACHE_PREFIX + 'v11'; // Redesigned guest site
 const STATIC = [
   '/',
   '/index.html',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', e => {
 
   // Skip non-GET and cross-origin
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/channel-manager/') || url.pathname.endsWith('.php')) return;
+  if (/^\/(?:pms|book|media|staging)(?:\/|$)/.test(url.pathname) || url.pathname.startsWith('/channel-manager/') || url.pathname.endsWith('.php')) return;
 
   // HTML pages: network-first, fallback to cache, then offline page
   if (request.headers.get('accept')?.includes('text/html')) {

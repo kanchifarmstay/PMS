@@ -173,8 +173,12 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
   .err { color: #b91c1c; font-weight: 600; }
   details summary { cursor: pointer; font-weight: 600; color: #1a5c3a; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>📒 Accounts</h1>
@@ -185,7 +189,7 @@ $qs = fn(array $over) => 'accounts.php?' . http_build_query(array_filter(array_m
     <a class="btn tab <?= $view === 'gstr' ? 'on' : '' ?>" href="accounts.php?view=gstr">GST return</a>
     <a class="btn tab <?= $view === 'gst' ? 'on' : '' ?>" href="accounts.php?view=gst">GST invoices</a>
     <a class="btn tab <?= $view === 'summary' ? 'on' : '' ?>" href="accounts.php?view=summary">Monthly summary</a>
-    <a class="btn" href="property-report.php?year=2026">📊 Property report</a>
+    <a class="btn" href="property-report.php">📊 Property report</a>
     <a class="btn" href="expenses.php">🧺 Expenses</a>
   </div>
 

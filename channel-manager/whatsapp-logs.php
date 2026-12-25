@@ -107,8 +107,12 @@ $qs = fn(array $over) => 'whatsapp-logs.php?' . http_build_query(array_filter(ar
   .muted { color: #6b7280; }
   .note { font-size: 12px; color: #6b7280; margin: 10px 0 0; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>📜 WhatsApp Logs</h1>

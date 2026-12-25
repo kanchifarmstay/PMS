@@ -9,7 +9,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 
   <!-- Main pages -->
-  <url><loc>https://kanchifarmstay.com/</loc><lastmod>2026-10-24</lastmod></url>
+  <url><loc>https://kanchifarmstay.com/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://kanchifarmstay.com/accommodations.html</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://kanchifarmstay.com/activities.html</loc><lastmod>2026-10-01</lastmod></url>
   <url><loc>https://kanchifarmstay.com/attractions.html</loc><lastmod>2026-09-30</lastmod></url>
@@ -35,4 +35,20 @@
   <url><loc>https://kanchifarmstay.com/room-details.html?id=tent</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://kanchifarmstay.com/room-details.html?id=kanchi-farm-stay</loc><lastmod>2026-10-24</lastmod></url>
 
+  <url><loc>https://kanchifarmstay.com/around/</loc></url>
+  <url><loc>https://kanchifarmstay.com/farm/</loc></url>
+  <url><loc>https://kanchifarmstay.com/food/</loc></url>
+  <url><loc>https://kanchifarmstay.com/groups/</loc></url>
+  <url><loc>https://kanchifarmstay.com/policies/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/natures-nest/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/pondside-retreat/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/tent/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/tranquil-retreat/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/tree-house/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/white-villa/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/white-villa-full-floor/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/white-villa-room-2/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/wooden-cottage/</loc></url>
+  <url><loc>https://kanchifarmstay.com/stays/wooden-villa/</loc></url>
 </urlset>

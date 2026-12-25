@@ -6,11 +6,29 @@ require_once __DIR__ . '/config.php';
 function startSecureSession(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) return;
+    if (APP_ENV !== 'production') session_name(session_name() . '_' . preg_replace('/[^a-z0-9]/i', '', APP_ENV));
     session_set_cookie_params([
-        'lifetime'=>0, 'path'=>'/', 'secure'=>str_starts_with(SITE_URL, 'https://'),
+        'lifetime'=>0, 'path'=>rtrim((string)parse_url(SITE_URL, PHP_URL_PATH), '/') . '/', 'secure'=>str_starts_with(SITE_URL, 'https://'),
         'httponly'=>true, 'samesite'=>'Strict',
     ]);
     session_start();
+    kfsDropFormerStaff();
+}
+
+function kfsDropFormerStaff(): void
+{
+    $u = $_SESSION['kfs_user'] ?? null;
+    if (empty($_SESSION['admin_logged_in']) || !is_array($u) || (int)($u['id'] ?? 0) <= 0) return;
+    require_once __DIR__ . '/db.php';
+    $q = getDB()->prepare('SELECT role, active FROM users WHERE id = ?');
+    $q->execute([(int)$u['id']]);
+    $row = $q->fetch();
+    if (!$row || !(int)$row['active']) {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+        return;
+    }
+    $_SESSION['kfs_user']['role'] = (string)$row['role'];
 }
 
 function verifyAdminPassword(string $password): bool

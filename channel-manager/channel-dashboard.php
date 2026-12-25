@@ -309,8 +309,12 @@ table.av td.dc.weekend{background:#f8f9fa}
     .topbar,.ch-status,.toolbar,.stats-bar{padding:9px 12px}
 }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 
 <!-- Top bar -->
 <div class="topbar">
@@ -591,7 +595,7 @@ if ($missing):
 // ── Tooltip ──────────────────────────────────────────────────
 const tip = document.getElementById('tip');
 function showTip(e, el) {
-    const d = el.dataset;
+    const d = Object.fromEntries(Object.entries(el.dataset).map(([k,v])=>[k,String(v).replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';')]));
     const n = parseInt(d.nights)||0;
     let h = `<div class="t-h">${d.src}</div>`;
     if (d.guest && d.guest!=='Blocked') h += `<div class="t-g">👤 ${d.guest}</div>`;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 $testDb = sys_get_temp_dir() . '/kfs-pms-tests-' . getmypid() . '.sqlite';
 @unlink($testDb);
 
+putenv("KFS_APP_ENV=test");
 putenv('KFS_DB_PATH=' . $testDb);
 putenv('KFS_SITE_URL=https://example.test');
 putenv('KFS_ADMIN_PASSWORD_HASH=' . password_hash('test-secret', PASSWORD_DEFAULT));

@@ -9,6 +9,12 @@ require_once __DIR__ . '/channel-manager/guest-whatsapp.php';
 require_once __DIR__ . '/channel-manager/accounts-service.php';
 require_once __DIR__ . '/channel-manager/api.php';
 
+// The redesigned checkout and existing room links share the same order ledger.
+if (getenv('KFS_CHECKOUT') === 'live' || getenv('KFS_CHECKOUT') === 'test') {
+    $_GET['action'] = 'webhook';
+    require __DIR__ . '/channel-manager/stay-api.php';
+    exit;
+}
 sendJsonHeaders('POST');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') jsonResponse(['error'=>'Method not allowed.'], 405);
 $raw = file_get_contents('php://input') ?: '';

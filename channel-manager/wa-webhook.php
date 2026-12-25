@@ -17,7 +17,7 @@ require_once __DIR__ . '/whatsapp.php';
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (
         ($_GET['hub_mode']         ?? '') === 'subscribe' &&
-        ($_GET['hub_verify_token'] ?? '') === META_WA_VERIFY_TOKEN
+        META_WA_VERIFY_TOKEN !== '' && hash_equals(META_WA_VERIFY_TOKEN, (string)($_GET['hub_verify_token'] ?? ''))
     ) {
         http_response_code(200);
         echo (int)$_GET['hub_challenge'];
@@ -35,6 +35,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $raw     = file_get_contents('php://input');
+// Existing installations can enable Meta signature validation with the private app secret.
+$appSecret = kfsEnv('KFS_META_APP_SECRET');
+if ($appSecret !== '' && !hash_equals('sha256=' . hash_hmac('sha256', $raw, $appSecret),
+    (string)($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''))) {
+    http_response_code(403);
+    exit;
+}
 $payload = json_decode($raw, true);
 
 // Basic structure check

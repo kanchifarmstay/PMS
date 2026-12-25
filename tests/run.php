@@ -3637,4 +3637,5 @@ test('bill: quick date update works on list and invoice views and enforces FY/st
 });
 
 require __DIR__ . '/package-c.php';
+require __DIR__ . '/checkout.php';
 runTests();

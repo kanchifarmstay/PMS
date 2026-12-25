@@ -68,8 +68,12 @@ $ageHours = $latest ? (time() - $latest['time']) / 3600 : null;
   .muted { color: #6b7280; }
   .big { font-size: 18px; font-weight: 800; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>🗄️ Backups</h1>

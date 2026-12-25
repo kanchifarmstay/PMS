@@ -252,7 +252,7 @@ function generatePricingSuggestions(): int {
 // sync silently re-seeded demand events and generated a fresh batch of pricing
 // suggestions every time, bypassing cron's own once-a-day guard.
 $demandEngineIsEntryPoint = realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__;
-if ($demandEngineIsEntryPoint && (php_sapi_name() === 'cli' || (isset($_GET['run']) && $_GET['run'] === '1'))) {
+if ($demandEngineIsEntryPoint && php_sapi_name() === 'cli') {
     $seeded = seedDemandEvents();
     $suggested = generatePricingSuggestions();
     echo json_encode(['seeded_events' => $seeded, 'suggestions_generated' => $suggested]);

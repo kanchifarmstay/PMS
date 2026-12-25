@@ -138,8 +138,12 @@ $confirmSent = ($b['guest_confirm_sent_at'] ?? '') !== '';
   th { font-size: 11px; color: #6b7280; text-transform: uppercase; border-top: 0; }
   .muted { color: #6b7280; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>💬 WhatsApp · Booking <?= e(formatBookingNumber($b)) ?></h1>

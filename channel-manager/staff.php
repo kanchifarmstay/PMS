@@ -19,6 +19,7 @@ function sh(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken($_POST['csrf_token'] ?? null);
     $act = (string)($_POST['action'] ?? '');
+    if ($act !== 'own_password') requirePermission('staff');
     $back = $mine ? 'staff.php?me=1' : 'staff.php';
     try {
         switch ($act) {
@@ -88,8 +89,12 @@ $fmt = fn(?string $utc) => ($ts = kfsDbTimestamp($utc)) ? date('d M Y, g:i A', $
   table.roles { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.roles td, table.roles th { border-top: 1px solid #f0f0f0; padding: 6px 8px; text-align: left; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1><?= $mine ? '🔑 My password' : '👥 Staff & roles' ?></h1>

@@ -24,6 +24,15 @@ try {
     $before = getDB()->prepare('SELECT booking_id FROM payment_orders WHERE order_id=?');
     $before->execute([$orderId]);
     $existingId = (int)($before->fetchColumn() ?: 0);
+    if (getenv('KFS_CHECKOUT') === 'live') {
+        require_once __DIR__ . '/channel-manager/checkout-service.php';
+        $result = kfsVerifyCheckout($orderId, $input);
+        if ($result['status'] !== 'booked') {
+            jsonResponse(['error'=>'Payment received. Contact the farm to review it before paying again.'],409);
+        }
+        // The shared checkout already recorded the ledger and queued confirmations.
+        jsonResponse(['success'=>true, 'bookingId'=>$result['booking']]);
+    }
     $bookingId = confirmRazorpayPayment($orderId, $paymentId, $signature);
     acctSyncFromBooking($bookingId, 'Razorpay payment');
     deferAdminBookingAlert($bookingId);

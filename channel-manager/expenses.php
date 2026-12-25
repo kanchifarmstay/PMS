@@ -106,8 +106,12 @@ $next = date('Y-m', strtotime($from . ' +1 month'));
   .muted { color: #6b7280; }
   details summary { cursor: pointer; color: #6b7280; font-size: 12px; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>🧺 Expenses</h1>

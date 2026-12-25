@@ -568,6 +568,21 @@ function getExternalBlockCalendarEntries(?string $fromDate = null, ?string $toDa
     ], $stmt->fetchAll());
 }
 
+/** Show active payment and staff holds on calendars without exposing guest or token data. */
+function activeInventoryHoldEntries(): array
+{
+    $rows = getDB()->query("SELECT rowid,room_id,check_in,check_out FROM booking_holds
+        WHERE status='pending' AND expires_at > datetime('now')")->fetchAll();
+    return array_map(static fn($r) => [
+        'id'=>-3_000_000_000 - (int)$r['rowid'], 'room_id'=>$r['room_id'],
+        'room_name'=>ROOM_IDS[$r['room_id']], 'guest_name'=>'Inventory hold',
+        'check_in'=>$r['check_in'], 'check_out'=>$r['check_out'], 'is_inventory_hold'=>1,
+        'guest_phone'=>'', 'guest_email'=>'', 'whatsapp_number'=>'', 'source'=>'blocked',
+        'booking_ref'=>'', 'amount'=>0.0, 'amount_paid'=>0.0, 'payment_method'=>'',
+        'payment_status'=>'unpaid', 'status'=>'confirmed', 'notes'=>'Temporary inventory hold',
+    ], $rows);
+}
+
 function expandCalendarEntriesToRelatedInventory(array $entries): array
 {
     $expanded = [];

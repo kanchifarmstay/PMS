@@ -1,5 +1,7 @@
 User-agent: *
 Disallow: /channel-manager/
+Disallow: /pms/
+Disallow: /staging/
 Disallow: /check-availability.php
 Disallow: /create_order.php
 Disallow: /confirm_booking.php

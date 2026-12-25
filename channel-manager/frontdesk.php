@@ -158,8 +158,12 @@ $bookingRow = function (array $b, string $context) use ($date, $stayLabel): void
   .datebar { display: flex; gap: 6px; align-items: center; }
   .datebar input { width: auto; }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
   <div class="top">
     <h1>🛎️ Front Desk</h1>

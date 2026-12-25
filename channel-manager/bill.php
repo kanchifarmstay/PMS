@@ -249,8 +249,12 @@ if ($mode === 'invoice') {
     table.inv th, .sum .grand, .inv-biz .gst { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
+<?php if (!empty($_SESSION['admin_logged_in'])): ?>
+<link rel="stylesheet" href="kfs-b/desk.css"><link rel="stylesheet" href="kfs-b/legacy.css">
+<?php endif ?>
 </head>
 <body>
+<?php require __DIR__ . '/kfs-b/standalone.php'; ?>
 <div class="wrap">
 
 <?php if ($mode === 'list'): $bills = listBills(); ?>
