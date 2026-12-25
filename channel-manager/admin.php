@@ -3986,6 +3986,13 @@ $totalBkgs  = array_sum(array_column($revenueMonthly,'count'));
 ════════════════════════════════════════════════ -->
 <?php elseif ($section === 'channels'): ?>
 
+<div class="panel">
+  <div class="panel-bd" style="display:flex;align-items:center;gap:1rem;justify-content:space-between;flex-wrap:wrap">
+    <div><strong>Package C shared inventory</strong><br>Reserve the shared rooms before accepting an Airbnb request.</div>
+    <a class="btn btn-gold" href="package-c.php">Review Package C →</a>
+  </div>
+</div>
+
 <?php
 // Build connection matrix: room → platform → calendar_id
 $connMatrix = [];

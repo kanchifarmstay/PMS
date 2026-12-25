@@ -134,9 +134,10 @@ function runCalendarSync(?callable $fetcher = null): array
  * Hold the same lock cron.php uses. Two syncs at once would sweep a table the
  * other is still refilling, and the sweeps decide what is bookable.
  */
-function withSyncLock(callable $work): mixed
+function withSyncLock(callable $work, bool $requireLock = false): mixed
 {
     $handle = fopen(__DIR__ . '/cron.lock', 'c');
+    if ($handle === false && $requireLock) throw new RuntimeException('Cannot obtain the sync lock.');
     if ($handle === false) return $work();
     if (!flock($handle, LOCK_EX | LOCK_NB)) {
         fclose($handle);

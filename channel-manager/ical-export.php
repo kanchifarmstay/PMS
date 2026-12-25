@@ -24,6 +24,15 @@ if ($destination !== 'generic' && !in_array($destination, SUPPORTED_ICAL_PLATFOR
 
 $events = collectAvailabilityEvents($roomId, $destination);
 $calendar = renderAvailabilityCalendar($roomId, ROOM_IDS[$roomId], $events);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+    // An audit failure must never prevent an OTA receiving availability.
+    // The staff review will stay blocked until a pull is recorded.
+    try {
+        recordPackageCExports($roomId, $destination, $events);
+    } catch (Throwable $e) {
+        error_log('Package C export check could not be recorded.');
+    }
+}
 
 header('Content-Type: text/calendar; charset=utf-8');
 header('Content-Disposition: inline; filename="' . $roomId . '-' . $destination . '.ics"');

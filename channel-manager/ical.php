@@ -474,8 +474,15 @@ function collectAvailabilityEvents(string $roomId, string $destination, ?string 
     }
 
     $holdSql = "SELECT check_in, check_out FROM booking_holds
-        WHERE room_id IN ({$ph}) AND status='pending' AND expires_at > datetime('now') AND check_out >= ?
-        ORDER BY check_in, check_out";
+        WHERE room_id IN ({$ph}) AND status='pending' AND expires_at > datetime('now') AND check_out >= ?";
+    // A pre-acceptance PMS allocation reserves the rooms FOR Airbnb C. Do
+    // not close the very listing receiving the request. Payment holds and
+    // every actual reservation still follow the normal availability rules.
+    if ($roomId === 'group-package-c' && $destination === 'airbnb') {
+        $holdSql .= " AND NOT EXISTS (SELECT 1 FROM package_c_allocations a
+            WHERE a.hold_token = booking_holds.token AND a.released_at IS NULL)";
+    }
+    $holdSql .= ' ORDER BY check_in, check_out';
     $stmt = $db->prepare($holdSql);
     $stmt->execute(array_merge($rooms, [$today]));
     foreach ($stmt->fetchAll() as $row) {
@@ -488,6 +495,29 @@ function collectAvailabilityEvents(string $roomId, string $destination, ?string 
     }
     ksort($events);
     return array_values($events);
+}
+
+/** Only called by the authenticated calendar endpoint, never by internal
+ * previews. This records a GET with the closure, not remote acceptance. */
+function recordPackageCExports(string $roomId, string $destination, array $events): void
+{
+    if ($destination !== 'airbnb' || $roomId === 'group-package-c'
+        || !in_array($roomId, relatedInventoryIds('group-package-c'), true)) return;
+    $db = getDB();
+    $holds = $db->query("SELECT a.id, h.check_in, h.check_out
+        FROM package_c_allocations a JOIN booking_holds h ON h.token=a.hold_token
+        WHERE a.released_at IS NULL AND h.room_id='group-package-c'
+          AND h.status='pending' AND h.expires_at > datetime('now')")->fetchAll();
+    if (!$holds) return;
+    $record = $db->prepare('INSERT OR IGNORE INTO package_c_exports (allocation_id,room_id) VALUES (?,?)');
+    foreach ($holds as $hold) {
+        foreach ($events as $event) {
+            if ($event['check_in'] <= $hold['check_in'] && $event['check_out'] >= $hold['check_out']) {
+                $record->execute([$hold['id'], $roomId]);
+                break;
+            }
+        }
+    }
 }
 
 function renderAvailabilityCalendar(

@@ -747,7 +747,7 @@ test('ignored Airbnb echo UID for deleted Dec 4-5 booking is skipped and cleared
     removeSharedAirbnbEchoBlocks($db, '2026-12-03');
     assertSame(0, (int)$db->query('SELECT COUNT(*) FROM external_blocks')->fetchColumn());
     foreach ($rooms as $room) {
-        assertTrue(isInventoryAvailable($room, '2026-12-04', '2026-12-06'), "expected {$room} free on Dec 4-5");
+        assertTrue(getBlockedRangesForRoom($room, '2026-12-04') === [], "expected {$room} free on Dec 4-5");
     }
 
     // Re-parsing an Airbnb iCal feed carrying that UID ignores it at import time.
@@ -766,7 +766,7 @@ test('ignored Airbnb echo UID for cancelled Dec 31 - Jan 1 booking is skipped an
     removeSharedAirbnbEchoBlocks($db, '2026-12-18');
     assertSame(0, (int)$db->query('SELECT COUNT(*) FROM external_blocks')->fetchColumn());
     foreach ($rooms as $room) {
-        assertTrue(isInventoryAvailable($room, '2026-12-31', '2027-01-02'), "expected {$room} free on Dec 31 - Jan 1");
+        assertTrue(getBlockedRangesForRoom($room, '2026-12-31') === [], "expected {$room} free on Dec 31 - Jan 1");
     }
 
     // Re-parsing an Airbnb iCal feed carrying that UID ignores it at import time.
@@ -3636,4 +3636,5 @@ test('bill: quick date update works on list and invoice views and enforces FY/st
     assertTrue($rejectedCancelled, 'Expected cancelled bill date update to be rejected');
 });
 
+require __DIR__ . '/package-c.php';
 runTests();

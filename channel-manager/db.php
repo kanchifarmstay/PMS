@@ -254,6 +254,23 @@ function _initSchema(PDO $db): void {
             updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
+        CREATE TABLE IF NOT EXISTS package_c_allocations (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            hold_token   TEXT NOT NULL UNIQUE REFERENCES booking_holds(token) ON DELETE RESTRICT,
+            created_by   INTEGER NOT NULL,
+            verified_at  DATETIME,
+            verified_by  INTEGER,
+            released_at  DATETIME,
+            released_by  INTEGER
+        );
+
+        CREATE TABLE IF NOT EXISTS package_c_exports (
+            allocation_id INTEGER NOT NULL REFERENCES package_c_allocations(id) ON DELETE CASCADE,
+            room_id       TEXT NOT NULL,
+            served_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (allocation_id, room_id)
+        );
+
         CREATE TABLE IF NOT EXISTS payment_orders (
             order_id          TEXT PRIMARY KEY,
             hold_token        TEXT NOT NULL UNIQUE,

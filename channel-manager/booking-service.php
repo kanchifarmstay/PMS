@@ -112,12 +112,17 @@ function groupThresholdRangesFromRows(array $rows, string $fromDate, ?string $to
     foreach ($rows as $row) {
         $roomId = (string)($row['room_id'] ?? '');
         if ($roomId === GROUP_INVENTORY_ID || !isset(ROOM_IDS[$roomId])) continue;
+        // Count the distinct component rooms of a package. White Villa's
+        // floor is an alias for rooms 1 and 2, not an additional room.
+        $occupied = str_starts_with($roomId, 'group-package-')
+            ? array_diff(INVENTORY_COMPONENTS[$roomId], ['white-villa-full-floor'])
+            : [$roomId];
         $start = max($fromDate, (string)$row['check_in']);
         $end = (string)$row['check_out'];
         if ($toDate !== null) $end = min($toDate, $end);
         if ($end <= $start) continue;
         for ($night = $start; $night < $end; $night = (new DateTimeImmutable($night))->modify('+1 day')->format('Y-m-d')) {
-            $occupiedByNight[$night][$roomId] = true;
+            foreach ($occupied as $component) $occupiedByNight[$night][$component] = true;
         }
     }
 
